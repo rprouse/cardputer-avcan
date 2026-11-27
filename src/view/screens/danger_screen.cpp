@@ -174,7 +174,7 @@ void DangerScreen::render() {
             color = colors.error;
         }
         else {
-            message = "Downloading the forecast from Avalanche Canada...";
+            message = "Downloading avalanche forecast...";
         }
         lv_label_set_text(message_label_, message.c_str());
         lv_obj_set_style_text_color(message_label_, color, 0);
