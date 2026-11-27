@@ -226,8 +226,12 @@ bool AvalancheCanadaProvider::parse(const std::string& body,
         day.label = string_at(rating, {"date", "display"});
         day.date = parse_iso8601(string_at(rating, {"date", "value"}));
         for (const char* band : kBandKeys) {
-            day.ratings.push_back({parse_danger(string_at(rating, {"ratings", band, "rating", "value"})),
-                                   string_at(rating, {"ratings", band, "rating", "display"})});
+            const Danger danger = parse_danger(string_at(rating, {"ratings", band, "rating", "value"}));
+            // Keep the API's wording only for unrated days ("Early Season", "Spring", ...).
+            day.ratings.push_back({danger,
+                                   danger == Danger::NoRating
+                                       ? string_at(rating, {"ratings", band, "rating", "display"})
+                                       : std::string{}});
         }
         result.days.push_back(std::move(day));
     }

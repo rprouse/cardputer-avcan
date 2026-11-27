@@ -28,7 +28,8 @@ constexpr int kAspectCount = 8;
 
 struct Rating {
     Danger danger{Danger::NoRating};
-    // The source's own text, e.g. "Early Season" when there is no rating.
+    // The source's own wording, shown instead of the scale name when set: "Early Season" or
+    // "No snow" when there is no rating, "Very high" for level 5 on the European scale.
     std::string display;
 };
 

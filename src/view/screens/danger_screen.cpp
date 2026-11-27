@@ -21,18 +21,23 @@ constexpr int32_t kHeaderY = 18;
 constexpr int32_t kRowsTop = 33;
 constexpr int32_t kRowHeight = 23;
 constexpr int32_t kRowGap = 2;
+// Band labels get at least this much room, more for long ones such as "1000-1300m".
 constexpr int32_t kBandLabelWidth = 60;
-constexpr int32_t kCellX = kPadX + kBandLabelWidth + 2;
+constexpr int32_t kMaxBandLabelWidth = 96;
 constexpr int32_t kCellGap = 2;
-constexpr int32_t kGridWidth = view::kScreenWidth - kCellX - kPadX;
 
-int32_t cell_width(std::size_t columns) {
-    const auto count = static_cast<int32_t>(columns == 0 ? 1 : columns);
-    return (kGridWidth - (count - 1) * kCellGap) / count;
+int32_t cell_left(int32_t label_width) {
+    return kPadX + label_width + 2;
 }
 
-int32_t cell_x(std::size_t column, std::size_t columns) {
-    return kCellX + static_cast<int32_t>(column) * (cell_width(columns) + kCellGap);
+int32_t cell_width(std::size_t columns, int32_t label_width) {
+    const auto count = static_cast<int32_t>(columns == 0 ? 1 : columns);
+    const int32_t grid_width = view::kScreenWidth - cell_left(label_width) - kPadX;
+    return (grid_width - (count - 1) * kCellGap) / count;
+}
+
+int32_t cell_x(std::size_t column, std::size_t columns, int32_t label_width) {
+    return cell_left(label_width) + static_cast<int32_t>(column) * (cell_width(columns, label_width) + kCellGap);
 }
 
 const lv_font_t* font_or(const lv_font_t* font, const lv_font_t* fallback) {
@@ -49,12 +54,12 @@ void set_hidden(lv_obj_t* obj, bool hidden) {
 }
 
 std::string rating_text(const model::Rating& rating) {
-    if (rating.danger != model::Danger::NoRating) {
-        return model::danger_name(rating.danger);
-    }
-    // "Early Season", "Spring", ...; keep it short enough for the cell.
+    // The source's own wording: "Early Season", "No snow", "Very high", ... when short enough.
     if (!rating.display.empty() && rating.display.size() <= 13) {
         return rating.display;
+    }
+    if (rating.danger != model::Danger::NoRating) {
+        return model::danger_name(rating.danger);
     }
     return "No rating";
 }
@@ -205,10 +210,19 @@ void DangerScreen::render() {
     const long today = clock_set ? model::local_day_number(now) : 0;
     const std::size_t columns = std::min(forecast.days.size(), kMaxDays);
     const std::size_t rows = std::min(forecast.band_labels.size(), kMaxBands);
-    const int32_t width = cell_width(columns);
+    int32_t label_width = kBandLabelWidth;
+    for (std::size_t band = 0; band < rows; ++band) {
+        const auto& text = forecast.band_labels[band];
+        const lv_font_t* font = lv_obj_get_style_text_font(band_labels_[band], LV_PART_MAIN);
+        lv_point_t size{};
+        lv_text_get_size(&size, text.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        label_width = std::min(kMaxBandLabelWidth, std::max(label_width, size.x + 4));
+    }
+    const int32_t width = cell_width(columns, label_width);
 
     for (std::size_t band = 0; band < kMaxBands; ++band) {
         set_hidden(band_labels_[band], band >= rows);
+        lv_obj_set_width(band_labels_[band], label_width);
         if (band < rows) {
             lv_label_set_text(band_labels_[band], forecast.band_labels[band].c_str());
             lv_obj_set_style_text_color(band_labels_[band], colors.text, 0);
@@ -234,12 +248,12 @@ void DangerScreen::render() {
         lv_obj_set_style_text_color(day_labels_[day], colors.primary, 0);
         lv_obj_set_style_opa(day_labels_[day], opa, 0);
         lv_obj_set_width(day_labels_[day], width);
-        lv_obj_set_pos(day_labels_[day], cell_x(day, columns), kHeaderY);
+        lv_obj_set_pos(day_labels_[day], cell_x(day, columns, label_width), kHeaderY);
 
         for (std::size_t band = 0; band < rows; ++band) {
             const model::Rating rating = band < column.ratings.size() ? column.ratings[band] : model::Rating{};
             auto& cell = cells_[band][day];
-            lv_obj_set_x(cell.box, cell_x(day, columns));
+            lv_obj_set_x(cell.box, cell_x(day, columns, label_width));
             lv_obj_set_width(cell.box, width);
             lv_obj_set_width(cell.label, width - 4);
             lv_obj_center(cell.label);

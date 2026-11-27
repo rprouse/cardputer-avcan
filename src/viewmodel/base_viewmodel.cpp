@@ -24,9 +24,9 @@ constexpr uint32_t kPollIntervalMs = 250;
 constexpr uint32_t kRefreshIntervalMs = 60U * 60U * 1000U;
 constexpr uint32_t kRetryIntervalMs = 2U * 60U * 1000U;
 
-constexpr const char* kNoLocationTitle = "Pick a location";
-// The title bar fits about 15 characters on one line.
-constexpr std::size_t kTitleMaxChars = 15;
+constexpr const char* kNoLocationTitle = "Choose a location";
+// The title bar fits about 17 characters on one line.
+constexpr std::size_t kTitleMaxChars = 17;
 
 // Cuts a UTF-8 name to kTitleMaxChars characters, ending in "..." when shortened.
 std::string short_title(const std::string& name) {

@@ -20,7 +20,7 @@ constexpr int32_t kRoseBoxSize = 90;
 constexpr int32_t kLetterSpace = 11; // room around the rose for N/E/S/W
 constexpr int32_t kDetailsX = 100;
 constexpr int32_t kDetailsWidth = view::kScreenWidth - kDetailsX - 4;
-constexpr int32_t kKeyWidth = 66;
+constexpr int32_t kKeyWidth = 72; // fits "Likelihood" and "Frequency"
 constexpr int32_t kScrollStep = 40;
 
 const lv_font_t* font_or(const lv_font_t* font, const lv_font_t* fallback) {
