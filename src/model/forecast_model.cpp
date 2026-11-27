@@ -141,6 +141,9 @@ std::vector<DetailSection> ForecastModel::detail_sections() const {
     if (!forecast_.source.empty()) {
         about += "\n\nSource: " + forecast_.source;
     }
+    if (!forecast_.link.empty()) {
+        about += "\nFull forecast: " + forecast_.link;
+    }
     sections.push_back({"About", about});
     return sections;
 }

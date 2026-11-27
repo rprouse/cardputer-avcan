@@ -15,7 +15,7 @@ namespace model {
 class AvalancheCanadaProvider final : public ForecastProvider {
 public:
     const char* id() const override;
-    std::vector<std::string> urls(const Location& location, std::time_t now) const override;
+    std::vector<std::vector<std::string>> requests(const Location& location, std::time_t now) const override;
     bool parse(const std::string& body, const Location& location, Forecast& out, std::string& error) const override;
 };
 

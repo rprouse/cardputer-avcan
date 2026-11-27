@@ -79,7 +79,7 @@ private:
     void publish_forecast();
     void request_fetch();
     void poll();
-    void apply_result(platform::HttpResult& result);
+    void apply_result(platform::FetchResult& result);
     void load_cache();
     void save_cache(const std::string& body, std::time_t fetched_at);
     std::string cache_key() const;

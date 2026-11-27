@@ -257,7 +257,7 @@ HttpFetcher::~HttpFetcher() {
     }
 }
 
-uint32_t HttpFetcher::request(std::vector<std::string> urls) {
+uint32_t HttpFetcher::request(std::vector<UrlChoices> parts) {
     uint32_t id = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -265,7 +265,7 @@ uint32_t HttpFetcher::request(std::vector<std::string> urls) {
         if (next_id_ == 0) {
             next_id_ = 1;
         }
-        queued_urls_ = std::move(urls);
+        queued_parts_ = std::move(parts);
         queued_id_ = id;
     }
     wake_.notify_all();
@@ -277,20 +277,20 @@ bool HttpFetcher::busy() const {
     return in_flight_ || queued_id_ != 0;
 }
 
-bool HttpFetcher::take_result(HttpResult& result) {
+bool HttpFetcher::take_result(FetchResult& result) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!has_pending_) {
         return false;
     }
     result = std::move(pending_);
-    pending_ = HttpResult{};
+    pending_ = FetchResult{};
     has_pending_ = false;
     return true;
 }
 
 void HttpFetcher::run() {
     for (;;) {
-        std::vector<std::string> urls;
+        std::vector<UrlChoices> parts;
         uint32_t id = 0;
         {
             std::unique_lock<std::mutex> lock(mutex_);
@@ -298,20 +298,32 @@ void HttpFetcher::run() {
             if (stop_requested_) {
                 return;
             }
-            urls = std::move(queued_urls_);
+            parts = std::move(queued_parts_);
             id = queued_id_;
             queued_id_ = 0;
             in_flight_ = true;
         }
 
-        HttpResult result;
-        result.error = "Nothing to download";
-        for (const auto& url : urls) {
-            result = http_get(url, &cancel_);
-            result.url = url;
-            if (result.status != 404 || cancel_) {
+        FetchResult result;
+        result.ok = !parts.empty();
+        result.error = parts.empty() ? "Nothing to download" : "";
+        for (const auto& urls : parts) {
+            HttpResult part;
+            part.error = "Nothing to download";
+            for (const auto& url : urls) {
+                part = http_get(url, &cancel_);
+                part.url = url;
+                if (part.status != 404 || cancel_) {
+                    break;
+                }
+            }
+            if (!part.ok) {
+                result.ok = false;
+                result.error = part.error;
+                result.bodies.clear();
                 break;
             }
+            result.bodies.push_back(std::move(part.body));
         }
         result.request_id = id;
 

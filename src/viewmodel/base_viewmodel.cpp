@@ -11,7 +11,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace viewmodel {
 namespace {
@@ -22,7 +24,27 @@ constexpr uint32_t kPollIntervalMs = 250;
 constexpr uint32_t kRefreshIntervalMs = 60U * 60U * 1000U;
 constexpr uint32_t kRetryIntervalMs = 2U * 60U * 1000U;
 
-constexpr const char* kNoLocationTitle = "Choose a location";
+constexpr const char* kNoLocationTitle = "Pick a location";
+// The title bar fits about 15 characters on one line.
+constexpr std::size_t kTitleMaxChars = 15;
+
+// Cuts a UTF-8 name to kTitleMaxChars characters, ending in "..." when shortened.
+std::string short_title(const std::string& name) {
+    std::vector<std::size_t> starts; // byte offset of each character
+    for (std::size_t i = 0; i < name.size(); ++i) {
+        if ((static_cast<unsigned char>(name[i]) & 0xC0) != 0x80) {
+            starts.push_back(i);
+        }
+    }
+    if (starts.size() <= kTitleMaxChars) {
+        return name;
+    }
+    std::string text = name.substr(0, starts[kTitleMaxChars - 3]);
+    while (!text.empty() && (text.back() == ' ' || text.back() == ',')) {
+        text.pop_back();
+    }
+    return text + "...";
+}
 
 int page_to_int(model::AppPage page) {
     return static_cast<int>(page);
@@ -124,7 +146,7 @@ void BaseViewModel::request_quit() {
 
 void BaseViewModel::set_initial_location(const model::Location& location) {
     forecast_model_.set_location(location);
-    title_subject_.set(model::display_name(location).c_str());
+    title_subject_.set(short_title(model::display_name(location)).c_str());
 }
 
 void BaseViewModel::start(const std::string& cache_path) {
@@ -218,7 +240,7 @@ void BaseViewModel::location_enter() {
     }
     const model::Location location = forecast_model_.picked();
     const bool changed = forecast_model_.set_location(location);
-    title_subject_.set(model::display_name(location).c_str());
+    title_subject_.set(short_title(model::display_name(location)).c_str());
     if (changed) {
         location_revision_subject_.set(location_revision_subject_.value() + 1);
         load_cache();
@@ -261,7 +283,7 @@ void BaseViewModel::request_fetch() {
         publish_forecast();
         return;
     }
-    pending_request_ = fetcher_.request(provider->urls(location, std::time(nullptr)));
+    pending_request_ = fetcher_.request(provider->requests(location, std::time(nullptr)));
     pending_location_ = location;
     fetch_due_ = false;
     forecast_model_.set_loading();
@@ -269,7 +291,7 @@ void BaseViewModel::request_fetch() {
 }
 
 void BaseViewModel::poll() {
-    platform::HttpResult result;
+    platform::FetchResult result;
     if (fetcher_.take_result(result)) {
         apply_result(result);
     }
@@ -287,7 +309,7 @@ void BaseViewModel::poll() {
     }
 }
 
-void BaseViewModel::apply_result(platform::HttpResult& result) {
+void BaseViewModel::apply_result(platform::FetchResult& result) {
     if (result.request_id != pending_request_ ||
         !model::same_location(pending_location_, forecast_model_.location())) {
         return; // superseded by a newer request
@@ -300,10 +322,12 @@ void BaseViewModel::apply_result(platform::HttpResult& result) {
         std::string error;
         const auto& location = forecast_model_.location();
         const auto* provider = model::provider_for(location);
-        if (provider && provider->parse(result.body, location, forecast, error)) {
+        const std::string document =
+            provider ? provider->combine(std::move(result.bodies), location) : std::string{};
+        if (provider && provider->parse(document, location, forecast, error)) {
             const std::time_t now = std::time(nullptr);
             forecast_model_.apply_forecast(std::move(forecast), now, false);
-            save_cache(result.body, now);
+            save_cache(document, now);
             retry_ms = kRefreshIntervalMs;
         }
         else {
@@ -333,7 +357,7 @@ void BaseViewModel::load_cache() {
     if (!platform::read_text_file(cache_path_, content)) {
         return;
     }
-    // First line: "<provider>:<place>:<language> <fetched epoch>", then the API response.
+    // First line: "<provider>:<place>:<language> <fetched epoch>", then the provider's document.
     const auto newline = content.find('\n');
     if (newline == std::string::npos) {
         return;

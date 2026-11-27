@@ -66,6 +66,7 @@ struct Forecast {
     std::string title;  // region name from the source
     std::string owner;  // forecasting service, e.g. "Avalanche Canada", "Parks Canada"
     std::string source; // shown in About, e.g. "Avalanche Canada (avalanche.ca)"
+    std::string link;   // web page with the full forecast, shown in About
     std::string language; // ISO 639-1 code of the text, e.g. "en"
     std::time_t issued{0};
     std::time_t valid_until{0};

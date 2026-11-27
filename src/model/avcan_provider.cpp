@@ -4,62 +4,20 @@
 
 #include "avcan_provider.h"
 
-#include <nlohmann/json.hpp>
+#include "json_helpers.h"
 
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
-#include <initializer_list>
 #include <utility>
 
 namespace model {
 namespace {
 
-using nlohmann::json;
+using namespace json_helpers;
 
 constexpr int kBands = 3;
 constexpr const char* kBandKeys[kBands] = {"alp", "tln", "btl"};
-
-// Follows a chain of object keys; nullptr when any step is missing or not an object.
-const json* find(const json& root, std::initializer_list<const char*> path) {
-    const json* node = &root;
-    for (const char* key : path) {
-        if (!node->is_object()) {
-            return nullptr;
-        }
-        const auto it = node->find(key);
-        if (it == node->end()) {
-            return nullptr;
-        }
-        node = &*it;
-    }
-    return node;
-}
-
-std::string string_at(const json& root, std::initializer_list<const char*> path) {
-    const json* node = find(root, path);
-    return node && node->is_string() ? node->get<std::string>() : std::string{};
-}
-
-const json& array_at(const json& root, std::initializer_list<const char*> path) {
-    static const json kEmpty = json::array();
-    const json* node = find(root, path);
-    return node && node->is_array() ? *node : kEmpty;
-}
-
-// The API sends sizes as strings like "1.0".
-double number_of(const json* node) {
-    if (!node) {
-        return 0;
-    }
-    if (node->is_number()) {
-        return node->get<double>();
-    }
-    if (node->is_string()) {
-        return std::atof(node->get_ref<const std::string&>().c_str());
-    }
-    return 0;
-}
 
 Danger parse_danger(const std::string& value) {
     if (value == "low") return Danger::Low;
@@ -221,7 +179,8 @@ const char* AvalancheCanadaProvider::id() const {
     return "avcan";
 }
 
-std::vector<std::string> AvalancheCanadaProvider::urls(const Location& location, std::time_t) const {
+std::vector<std::vector<std::string>> AvalancheCanadaProvider::requests(const Location& location,
+                                                                        std::time_t) const {
     char url[160];
     std::snprintf(url,
                   sizeof url,
@@ -229,7 +188,7 @@ std::vector<std::string> AvalancheCanadaProvider::urls(const Location& location,
                   location.language == "fr" ? "fr" : "en",
                   location.latitude,
                   location.longitude);
-    return {url};
+    return {{url}};
 }
 
 bool AvalancheCanadaProvider::parse(const std::string& body,
@@ -252,6 +211,7 @@ bool AvalancheCanadaProvider::parse(const std::string& body,
     Forecast result;
     result.language = location.language == "fr" ? "fr" : "en";
     result.source = "Avalanche Canada (avalanche.ca)";
+    result.link = "https://avalanche.ca/forecasts";
     result.title = string_at(*report, {"title"});
     result.owner = string_at(doc, {"owner", "display"});
     result.issued = parse_iso8601(string_at(*report, {"dateIssued"}));

@@ -25,6 +25,7 @@ from pathlib import Path
 USER_AGENT = "avalanche-forecast-location-generator/1.0"
 EAWS = "https://static.avalanche.report/eaws_bulletins"
 US_MAP_LAYER = "https://api.avalanche.org/v2/public/products/map-layer"
+US_PRODUCT = "https://api.avalanche.org/v2/public/product?type=forecast&center_id={center}&zone_id={zone}"
 REGION_NAMES = "https://regions.avalanches.org/micro-regions_names/en.json"
 
 # Mid-season dates from the last full season, plus today (added at run time).
@@ -108,12 +109,27 @@ def us_locations():
     locations = []
     for feature in layer["features"]:
         properties = feature["properties"]
-        name = properties["name"].strip()
-        if properties.get("state"):
-            name += ", " + properties["state"]
-        locations.append({"country": "US", "provider": "avorg", "service": properties["center_id"],
-                          "region": str(feature["id"]), "name": name, "lat": 0, "lon": 0, "languages": "en"})
-    return locations
+        center = properties["center_id"]
+        state = properties.get("state") or ""
+        zones = [(feature["id"], properties["name"].strip())]
+        if zones[0][1] == f"{center} zone":
+            # CAIC maps groups of zones that share a forecast (regrouped as conditions change).
+            # List the named zones inside the group instead; each can be queried on its own.
+            # A name covering several zone ids keeps the lowest id.
+            product = fetch_json(US_PRODUCT.format(center=center, zone=feature["id"]))
+            zones = sorted((zone["id"], zone["name"].strip()) for zone in product.get("forecast_zone") or [])
+        for zone_id, name in zones:
+            if state:
+                name += ", " + state
+            locations.append({"country": "US", "provider": "avorg", "service": center,
+                              "region": str(zone_id), "name": name, "lat": 0, "lon": 0, "languages": "en"})
+    # One entry per name within a center (CAIC zone pieces, and a zone listed by two groups).
+    unique = {}
+    for location in locations:
+        key = (location["service"], location["name"])
+        if key not in unique or int(location["region"]) < int(unique[key]["region"]):
+            unique[key] = location
+    return list(unique.values())
 
 
 def service_for(region_id, date):
