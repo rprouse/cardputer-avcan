@@ -24,8 +24,8 @@ struct HelpRow {
 constexpr std::array<HelpRow, 5> kDangerRows = {{
     {"4 / 5 / 6", "Danger / problems / details"},
     {"7", "Choose location"},
-    {"8 / R", "Download now"},
-    {"T", "Light / dark theme"},
+    {"8 / T", "Light / dark theme"},
+    {"R", "Download now"},
     {"HOLD ESC", "Exit"},
 }};
 
@@ -33,7 +33,7 @@ constexpr std::array<HelpRow, 5> kProblemRows = {{
     {"LEFT / RIGHT", "Previous / next problem"},
     {"UP / DOWN", "Scroll"},
     {"4 / 6 / 7", "Danger / details / location"},
-    {"8 / R", "Download now"},
+    {"R", "Download now"},
     {"ESC", "Back to danger"},
 }};
 
@@ -41,7 +41,7 @@ constexpr std::array<HelpRow, 5> kDetailRows = {{
     {"LEFT / RIGHT", "Previous / next section"},
     {"UP / DOWN", "Scroll"},
     {"4 / 5 / 7", "Danger / problems / location"},
-    {"8 / R", "Download now"},
+    {"R", "Download now"},
     {"ESC", "Back to danger"},
 }};
 

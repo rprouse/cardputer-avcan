@@ -19,7 +19,7 @@ class AssetManager;
 
 namespace view::widgets {
 
-// Keys 4-8: Danger, Problems, Details, Location, Refresh. The current page's icon is highlighted.
+// Keys 4-8: Danger, Problems, Details, Location, light/dark theme. The current page's icon is highlighted.
 class NavBar : public BaseWidgets {
 public:
     NavBar(lv_obj_t* parent, viewmodel::BaseViewModel& view_model, app::AssetManager& assets);
@@ -35,7 +35,7 @@ private:
     static void show_problems_cb(lv_event_t* event);
     static void show_details_cb(lv_event_t* event);
     static void show_location_cb(lv_event_t* event);
-    static void refresh_cb(lv_event_t* event);
+    static void toggle_theme_cb(lv_event_t* event);
     static void update_icons_cb(lv_observer_t* observer, lv_subject_t* subject);
 
     viewmodel::BaseViewModel& view_model_;
@@ -44,7 +44,6 @@ private:
     lv_font_t* icon_font_{nullptr};
     lv_observer_t* theme_observer_{nullptr};
     lv_observer_t* page_observer_{nullptr};
-    lv_observer_t* loading_observer_{nullptr};
 };
 
 } // namespace view::widgets

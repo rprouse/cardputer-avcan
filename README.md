@@ -62,8 +62,8 @@ Arrow keys are `Z` / `X` / `C` / `F` (left / down / right / up), with or without
 | --- | --- |
 | `4` / `5` / `6` | Danger / Problems / Details page |
 | `7` | Location list |
-| `8` or `R` | Download the forecast now |
-| `T` | Light / dark theme |
+| `R` | Download the forecast now |
+| `8` or `T` | Light / dark theme |
 | Left / Right | Previous / next problem or details section |
 | Up / Down | Scroll the problem or section text |
 | `ESC` | Back to the Danger page |
@@ -82,7 +82,7 @@ Location list:
 ## Data Source
 
 - `GET https://api.avalanche.ca/forecasts/en/products/point?lat=..&long=..` returns the forecast for the region containing the point (about 8 KB of JSON). No API key is needed.
-- Forecasts are usually published around 16:00 Pacific. The app checks at launch, every hour while running, and every 2 minutes after a failed download. `8` or `R` downloads immediately.
+- Forecasts are usually published around 16:00 Pacific. The app checks at launch, every hour while running, and every 2 minutes after a failed download. `R` downloads immediately.
 - Text fields arrive as HTML and are converted to plain text. Curly quotes, dashes and accented letters are mapped to ASCII so the fallback fonts can show them, which is why the app uses the English forecast only.
 - The device needs a working network connection and the `ca-certificates` package (a dependency of the Debian package) to verify the HTTPS connection.
 
@@ -473,7 +473,7 @@ sudo apt install --no-install-recommends ./AvalancheForecastCA_0.1.0_rev1_arm64.
 
 ### Navigation Keys
 
-The bottom nav bar maps hardware/keyboard keys `4` to `8` to its five buttons, left to right: Danger, Problems, Details, Location and Download now. The current page's icon is highlighted. Arrow keys, Enter, ESC, `R` and `T` are handled in `ShortcutController` (`src/app/app.cpp`). See [Keys](#keys) for the full list.
+The bottom nav bar maps hardware/keyboard keys `4` to `8` to its five buttons, left to right: Danger, Problems, Details, Location and light/dark theme. The current page's icon is highlighted. Arrow keys, Enter, ESC, `R` and `T` are handled in `ShortcutController` (`src/app/app.cpp`). See [Keys](#keys) for the full list.
 
 ### Adding a Screen
 

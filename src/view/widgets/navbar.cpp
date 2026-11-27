@@ -41,7 +41,7 @@ NavBar::~NavBar() {
         }
     }
 
-    for (auto** observer : {&theme_observer_, &page_observer_, &loading_observer_}) {
+    for (auto** observer : {&theme_observer_, &page_observer_}) {
         if (*observer) {
             lv_observer_remove(*observer);
             *observer = nullptr;
@@ -68,7 +68,6 @@ void NavBar::build() {
     create_icon_buttons();
     theme_observer_ = reactive::observe_obj(core_obj_, view_model_.dark_mode_subject(), update_icons_cb, this);
     page_observer_ = reactive::observe_obj(core_obj_, view_model_.current_page_subject(), update_icons_cb, this);
-    loading_observer_ = reactive::observe_obj(core_obj_, view_model_.loading_subject(), update_icons_cb, this);
     update_icon_buttons();
 }
 
@@ -81,14 +80,14 @@ void NavBar::create_icon_buttons() {
         icon_buttons_[i] = std::make_unique<IconButton>(core_obj_,
                                                         view_model_,
                                                         32,
-                                                        24,
+                                                        kNavBarHeight,
                                                         "",
                                                         icon_font_ ? icon_font_ : &lv_font_montserrat_14,
                                                         light_color,
                                                         dark_color,
                                                         nullptr,
                                                         &view_model_,
-                                                        true);
+                                                        false);
         icon_buttons_[i]->build();
         // Nav buttons are driven by keys 4-8, not focus. Keep them out of the default focus group so
         // ENTER (used to pick a location) never "clicks" whichever button happens to be focused.
@@ -106,7 +105,8 @@ void NavBar::update_icon_buttons() {
         {ICON_WARNING, has_location ? show_problems_cb : nullptr, static_cast<int>(model::AppPage::Problems)},
         {ICON_ARTICLE, has_location ? show_details_cb : nullptr, static_cast<int>(model::AppPage::Details)},
         {ICON_MAP_PIN, show_location_cb, static_cast<int>(model::AppPage::Location)},
-        {ICON_REFRESH, has_location && !view_model_.loading() ? refresh_cb : nullptr, -1},
+        // Shows the theme it switches to. Downloading now is on R.
+        {view_model_.is_dark_mode() ? ICON_SUN : ICON_MOON, toggle_theme_cb, -1},
     }};
 
     const auto light = view::palette(false);
@@ -126,7 +126,7 @@ void NavBar::update_icon_buttons() {
         lv_obj_remove_event_cb(button->root(), show_problems_cb);
         lv_obj_remove_event_cb(button->root(), show_details_cb);
         lv_obj_remove_event_cb(button->root(), show_location_cb);
-        lv_obj_remove_event_cb(button->root(), refresh_cb);
+        lv_obj_remove_event_cb(button->root(), toggle_theme_cb);
         if (icons[i].click_cb) {
             lv_obj_add_event_cb(button->root(), icons[i].click_cb, LV_EVENT_CLICKED, &view_model_);
             button->set_enabled(true);
@@ -161,9 +161,9 @@ void NavBar::show_location_cb(lv_event_t* event) {
     }
 }
 
-void NavBar::refresh_cb(lv_event_t* event) {
+void NavBar::toggle_theme_cb(lv_event_t* event) {
     if (auto* view_model = view_model_from(event)) {
-        view_model->refresh();
+        view_model->toggle_dark_mode();
     }
 }
 

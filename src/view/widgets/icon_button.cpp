@@ -14,7 +14,8 @@ namespace {
 
 constexpr int32_t kIndicatorWidth  = 2;
 constexpr int32_t kIndicatorHeight = 6;
-constexpr int32_t kLabelY          = -3;
+// Icons sit a little high to leave room for the indicator below them.
+constexpr int32_t kLabelYWithIndicator = -3;
 constexpr int32_t kIndicatorY      = 0;
 
 } // namespace
@@ -66,7 +67,7 @@ void IconButton::build() {
     if (font_) {
         lv_obj_set_style_text_font(label_, font_, 0);
     }
-    lv_obj_align(label_, LV_ALIGN_CENTER, 0, kLabelY);
+    lv_obj_align(label_, LV_ALIGN_CENTER, 0, show_indicator_ ? kLabelYWithIndicator : 0);
 
     if (show_indicator_) {
         indicator_ = lv_obj_create(core_obj_);
@@ -86,7 +87,7 @@ void IconButton::set_text(const char* text) {
     text_ = text ? text : "";
     if (label_) {
         lv_label_set_text(label_, text_.c_str());
-        lv_obj_align(label_, LV_ALIGN_CENTER, 0, kLabelY);
+        lv_obj_align(label_, LV_ALIGN_CENTER, 0, show_indicator_ ? kLabelYWithIndicator : 0);
     }
     apply_indicator_style();
 }
@@ -95,7 +96,7 @@ void IconButton::set_font(const lv_font_t* font) {
     font_ = font;
     if (label_ && font_) {
         lv_obj_set_style_text_font(label_, font_, 0);
-        lv_obj_align(label_, LV_ALIGN_CENTER, 0, kLabelY);
+        lv_obj_align(label_, LV_ALIGN_CENTER, 0, show_indicator_ ? kLabelYWithIndicator : 0);
     }
 }
 
