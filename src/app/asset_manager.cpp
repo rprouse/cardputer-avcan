@@ -13,6 +13,9 @@
 #endif
 
 #include <algorithm>
+#include <cstdlib>
+#include <string>
+#include <vector>
 #include <utility>
 
 #ifndef APP_NAME
@@ -30,11 +33,39 @@
 namespace app {
 namespace {
 
-#if !USE_DESKTOP
 constexpr const char* kNotoSansCjkRegular =
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc";
 constexpr const char* kNotoSansCjkBold =
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc";
+
+#if USE_DESKTOP
+// The simulator uses the device's Noto Sans CJK when it is installed, otherwise a system font
+// with accented letters (forecast text is in French, German, Polish, ...). The first file found
+// wins; with none, text falls back to the built-in ASCII-only Montserrat.
+struct DesktopFont {
+    const char* regular;
+    const char* bold;
+};
+
+std::vector<DesktopFont> desktop_fonts() {
+    std::vector<DesktopFont> fonts{
+        {kNotoSansCjkRegular, kNotoSansCjkBold},
+        {"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", "/usr/share/fonts/truetype/noto/NotoSans-Medium.ttf"},
+        {"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"},
+        {"/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"},
+        {"/Library/Fonts/Arial.ttf", "/Library/Fonts/Arial Bold.ttf"},
+    };
+#if defined(_WIN32)
+    static std::string regular;
+    static std::string bold;
+    const char* windir = std::getenv("WINDIR");
+    const std::string fonts_dir = std::string(windir ? windir : "C:/Windows") + "/Fonts/";
+    regular = fonts_dir + "segoeui.ttf";
+    bold = fonts_dir + "seguisb.ttf"; // Semibold, close to Noto Sans CJK Medium
+    fonts.insert(fonts.begin(), {regular.c_str(), bold.c_str()});
+#endif
+    return fonts;
+}
 #endif
 
 bool path_exists(const std::filesystem::path& path) {
@@ -48,7 +79,6 @@ std::filesystem::path weakly_canonical_path(const std::filesystem::path& path) {
     return ec ? path.lexically_normal() : canonical;
 }
 
-#if !USE_DESKTOP
 const lv_font_t* fallback_font(uint32_t size) {
     if (size <= 10) {
         return &lv_font_montserrat_10;
@@ -73,7 +103,6 @@ const lv_font_t* fallback_font(uint32_t size) {
     }
     return &lv_font_montserrat_28;
 }
-#endif
 
 } // namespace
 
@@ -168,15 +197,24 @@ lv_font_t* AssetManager::load_font(const std::filesystem::path& file_name, uint3
 }
 
 lv_font_t* AssetManager::load_standard_font(uint32_t size, StandardFontWeight weight) {
+    const bool regular = weight == StandardFontWeight::Regular;
 #if USE_DESKTOP
-    LV_UNUSED(size);
-    LV_UNUSED(weight);
+    for (const auto& candidate : desktop_fonts()) {
+        const char* path = regular ? candidate.regular : candidate.bold;
+        if (!path_exists(path)) {
+            path = candidate.regular; // a family without the heavier weight
+        }
+        if (!path_exists(path)) {
+            continue;
+        }
+        if (auto* font = load_font(path, size)) {
+            font->fallback = fallback_font(size);
+            return font;
+        }
+    }
     return nullptr;
 #else
-    const char* path = weight == StandardFontWeight::Regular
-                           ? kNotoSansCjkRegular
-                           : kNotoSansCjkBold;
-    auto* font = load_font(path, size);
+    auto* font = load_font(regular ? kNotoSansCjkRegular : kNotoSansCjkBold, size);
     if (font) {
         font->fallback = fallback_font(size);
     }

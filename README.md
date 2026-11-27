@@ -100,9 +100,13 @@ Location list (letters jump here, so use `Fn` for the arrows):
 
 ## Data Source
 
-- `GET https://api.avalanche.ca/forecasts/en/products/point?lat=..&long=..` returns the forecast for the region containing the point (about 8 KB of JSON). No API key is needed.
-- Forecasts are usually published around 16:00 Pacific. The app checks at launch, every hour while running, and every 2 minutes after a failed download. `R` downloads immediately.
-- Text fields arrive as HTML and are converted to plain text. Curly quotes, dashes and accented letters are mapped to ASCII so the fallback fonts can show them, which is why the app uses the English forecast only.
+No API keys are needed. Each source is a `ForecastProvider` (see [Project Overview](#project-overview)).
+
+- **Canada**: `GET https://api.avalanche.ca/forecasts/{en|fr}/products/point?lat=..&long=..` returns the forecast for the region containing the point (about 8 KB of JSON).
+- **United States**: `GET https://api.avalanche.org/v2/public/product?type=forecast&center_id=..&zone_id=..` for the zone's forecast, plus `GET https://api.avalanche.org/v2/public/products/map-layer/<center>` for the overall danger, time zone and link (only the zone's part is kept).
+- **Europe**: `GET https://static.avalanche.report/eaws_bulletins/<date>/<date>-<service>[.<lang>].json`, the CAAMLv6 bulletins of every EAWS service. Only the bulletin covering the region is kept while parsing (the Swiss file is about 5 MB).
+- The app checks at launch, every hour while running, and every 2 minutes after a failed download. `R` downloads immediately. The last forecast is saved and shown when offline.
+- Text fields arrive as HTML (or plain text with `*` lists) and are converted to plain UTF-8 text.
 - The device needs a working network connection and the `ca-certificates` package (a dependency of the Debian package) to verify the HTTPS connection.
 
 ## Location Lists
@@ -551,7 +555,10 @@ Device builds use Noto Sans CJK Medium for the default bold text and Noto Sans C
 /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
 ```
 
-When either system font is unavailable, the UI falls back to LVGL's built-in Montserrat fonts. Desktop builds always use the fallback fonts. Runtime icon and other asset fonts remain under:
+When either system font is unavailable, the UI falls back to LVGL's built-in Montserrat fonts, which
+only cover ASCII. Desktop builds use Noto Sans CJK when installed, otherwise a system font with
+accented letters (Segoe UI on Windows, Noto Sans or DejaVu Sans on Linux, Arial on macOS), so
+forecast text in French, German, Polish, ... shows correctly in the simulator too. Runtime icon and other asset fonts remain under:
 
 ```text
 assets/fonts/

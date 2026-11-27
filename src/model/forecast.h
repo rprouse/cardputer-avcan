@@ -80,8 +80,7 @@ struct Forecast {
     std::vector<DetailSection> sections;
 };
 
-// Converts HTML snippets to plain text with bullets and paragraph breaks. Characters the
-// fallback fonts lack (curly quotes, dashes, accents) are mapped to ASCII.
+// Converts HTML snippets to plain UTF-8 text with bullets and paragraph breaks.
 std::string html_to_text(const std::string& html);
 
 // ISO 8601 date-time -> UTC epoch seconds, or 0. Honours a trailing "Z" or "+hh:mm"/"-hh:mm"

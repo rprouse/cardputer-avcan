@@ -30,64 +30,27 @@ bool local_tm(std::time_t t, std::tm& out) {
 #endif
 }
 
-// Maps a few common Unicode characters to ASCII, since the fallback fonts only cover ASCII plus
-// the degree sign and bullet.
+// Copies one UTF-8 character. A no-break space becomes a plain space so text can wrap there;
+// broken sequences are dropped rather than shown as a garbage glyph.
 void append_utf8(std::string& out, const char*& p) {
     const auto* u = reinterpret_cast<const unsigned char*>(p);
-    if (u[0] == 0xE2 && u[1] == 0x80) {
-        switch (u[2]) {
-            case 0x98:
-            case 0x99:
-                out += '\'';
-                p += 3;
-                return;
-            case 0x9C:
-            case 0x9D:
-                out += '"';
-                p += 3;
-                return;
-            case 0x93:
-            case 0x94:
-                out += '-';
-                p += 3;
-                return;
-            case 0xA6:
-                out += "...";
-                p += 3;
-                return;
-            case 0xA2:
-                out += "\xE2\x80\xA2";
-                p += 3;
-                return;
-            default:
-                break;
-        }
-    }
     if (u[0] == 0xC2 && u[1] == 0xA0) {
         out += ' ';
         p += 2;
         return;
     }
-    if (u[0] == 0xC2 && u[1] == 0xB0) {
-        out += "\xC2\xB0";
-        p += 2;
-        return;
+    const int length = u[0] >= 0xF0 ? 4 : u[0] >= 0xE0 ? 3 : u[0] >= 0xC0 ? 2 : 1;
+    bool valid = length > 1;
+    for (int i = 1; valid && i < length; ++i) {
+        valid = (u[i] & 0xC0) == 0x80;
     }
-    if (u[0] == 0xC3 && u[1] >= 0x80 && u[1] <= 0xBF) {
-        static const char kMap[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";
-        out += kMap[u[1] - 0x80];
-        p += 2;
-        return;
+    if (valid) {
+        out.append(p, static_cast<std::size_t>(length));
+        p += length;
     }
-    // Anything else multi-byte: skip the whole sequence rather than emit a broken glyph.
-    if (u[0] >= 0xC0) {
-        int length = u[0] >= 0xF0 ? 4 : u[0] >= 0xE0 ? 3 : 2;
-        while (length-- > 0 && *p) {
-            ++p;
-        }
-        return;
+    else {
+        ++p;
     }
-    ++p;
 }
 
 void append_entity(std::string& out, const char*& p) {
@@ -96,10 +59,21 @@ void append_entity(std::string& out, const char*& p) {
         const char* text;
     };
     static const Entity kEntities[] = {
-        {"&amp;", "&"},     {"&lt;", "<"},       {"&gt;", ">"},      {"&quot;", "\""},
-        {"&#39;", "'"},     {"&apos;", "'"},     {"&nbsp;", " "},    {"&deg;", "\xC2\xB0"},
-        {"&ndash;", "-"},   {"&mdash;", "-"},    {"&rsquo;", "'"},   {"&lsquo;", "'"},
-        {"&ldquo;", "\""},  {"&rdquo;", "\""},   {"&hellip;", "..."},
+        {"&amp;", "&"},
+        {"&lt;", "<"},
+        {"&gt;", ">"},
+        {"&quot;", "\""},
+        {"&#39;", "'"},
+        {"&apos;", "'"},
+        {"&nbsp;", " "},
+        {"&deg;", "\xC2\xB0"},
+        {"&ndash;", "\xE2\x80\x93"},
+        {"&mdash;", "\xE2\x80\x94"},
+        {"&rsquo;", "\xE2\x80\x99"},
+        {"&lsquo;", "\xE2\x80\x98"},
+        {"&ldquo;", "\xE2\x80\x9C"},
+        {"&rdquo;", "\xE2\x80\x9D"},
+        {"&hellip;", "\xE2\x80\xA6"},
     };
     for (const auto& entity : kEntities) {
         const std::size_t length = std::strlen(entity.name);
