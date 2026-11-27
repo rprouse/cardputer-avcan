@@ -1,3 +1,10 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Rob Prouse
+ * SPDX-FileCopyrightText: 2026 M5Stack Technology CO LTD
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #include "linux_input.h"
 
 #include <array>
