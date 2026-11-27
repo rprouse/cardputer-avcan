@@ -221,6 +221,12 @@ private:
             if (key == LV_KEY_ESC && !long_pressed) {
                 help_popup_->hide();
             }
+            else if (key == LV_KEY_UP) {
+                help_popup_->scroll(-1);
+            }
+            else if (key == LV_KEY_DOWN) {
+                help_popup_->scroll(1);
+            }
             return true;
         }
 

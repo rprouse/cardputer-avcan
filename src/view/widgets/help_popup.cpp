@@ -53,6 +53,26 @@ constexpr std::array<HelpRow, 5> kLocationRows = {{
     {"ESC", "Back a step (or cancel)"},
 }};
 
+// Shown under the keys on every page; UP / DOWN scroll to it.
+struct HelpSection {
+    const char* heading;
+    const char* text;
+};
+
+constexpr std::array<HelpSection, 2> kSections = {{
+    {"Forecast data",
+     "Avalanche Canada (avalanche.ca). US avalanche centers via avalanche.org. "
+     "European Avalanche Warning Services (EAWS) bulletins via avalanche.report. "
+     "Forecasts are the work of these organizations and are shown with credit to them."},
+    {"Disclaimer",
+     "This app is not affiliated with or endorsed by any avalanche organization. "
+     "Forecasts may be late, incomplete or shortened to fit this screen. Always read "
+     "the full official forecast and get avalanche training before entering avalanche "
+     "terrain. Use at your own risk."},
+}};
+
+constexpr int kScrollStep = 30;
+
 struct HelpPage {
     const HelpRow* rows;
     std::size_t count;
@@ -121,14 +141,18 @@ void HelpPopup::build() {
     lv_obj_set_style_pad_ver(page_badge_, 2, 0);
     lv_obj_align(page_badge_, LV_ALIGN_TOP_RIGHT, -10, 7);
 
-    auto* rows = lv_obj_create(panel_);
+    content_ = lv_obj_create(panel_);
+    auto* rows = content_;
     lv_obj_remove_style_all(rows);
-    lv_obj_set_size(rows, 268, 90);
-    lv_obj_align(rows, LV_ALIGN_TOP_MID, 0, 33);
+    lv_obj_set_size(rows, 276, 86);
+    lv_obj_align(rows, LV_ALIGN_TOP_LEFT, 12, 33);
+    lv_obj_set_style_pad_right(rows, 8, 0); // room for the scrollbar
     lv_obj_set_flex_flow(rows, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(rows, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_style_pad_row(rows, 0, 0);
-    lv_obj_clear_flag(rows, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(rows, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(rows, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_style_width(rows, 2, LV_PART_SCROLLBAR);
 
     auto* key_font = assets_.load_standard_font(11);
     auto* action_font = assets_.load_standard_font(12, app::StandardFontWeight::Regular);
@@ -139,21 +163,35 @@ void HelpPopup::build() {
         lv_obj_clear_flag(widgets.row, LV_OBJ_FLAG_SCROLLABLE);
 
         widgets.key = lv_label_create(widgets.row);
-        lv_obj_set_width(widgets.key, 82);
+        lv_obj_set_width(widgets.key, 98);
         lv_obj_set_style_text_font(widgets.key, key_font ? key_font : &lv_font_montserrat_12, 0);
         lv_obj_set_style_text_align(widgets.key, LV_TEXT_ALIGN_LEFT, 0);
         lv_obj_align(widgets.key, LV_ALIGN_LEFT_MID, 0, 0);
 
         widgets.action = lv_label_create(widgets.row);
-        lv_obj_set_width(widgets.action, 176);
+        lv_obj_set_width(widgets.action, 168);
         lv_obj_set_style_text_font(widgets.action,
                                    action_font ? action_font : &lv_font_montserrat_12,
                                    0);
         lv_obj_align(widgets.action, LV_ALIGN_RIGHT_MID, 0, 0);
     }
 
+    auto* text_font = assets_.load_standard_font(11, app::StandardFontWeight::Regular);
+    for (std::size_t i = 0; i < kSections.size(); ++i) {
+        headings_[i] = lv_label_create(rows);
+        lv_label_set_text(headings_[i], kSections[i].heading);
+        lv_obj_set_style_text_font(headings_[i], key_font ? key_font : &lv_font_montserrat_12, 0);
+        lv_obj_set_style_pad_top(headings_[i], 8, 0);
+
+        paragraphs_[i] = lv_label_create(rows);
+        lv_label_set_text(paragraphs_[i], kSections[i].text);
+        lv_label_set_long_mode(paragraphs_[i], LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(paragraphs_[i], LV_PCT(100));
+        lv_obj_set_style_text_font(paragraphs_[i], text_font ? text_font : &lv_font_montserrat_12, 0);
+    }
+
     footer_ = lv_label_create(panel_);
-    lv_label_set_text(footer_, "HELP / ESC  Close   PRSC  Screenshot");
+    lv_label_set_text(footer_, "UP/DOWN  More   HELP/ESC  Close   PRSC  Screenshot");
     lv_label_set_long_mode(footer_, LV_LABEL_LONG_CLIP);
     auto* footer_font = assets_.load_standard_font(10);
     lv_obj_set_style_text_font(footer_, footer_font ? footer_font : &lv_font_montserrat_10, 0);
@@ -177,6 +215,7 @@ void HelpPopup::show(model::AppPage page) {
         return;
     }
     update_rows(page);
+    lv_obj_scroll_to_y(content_, 0, LV_ANIM_OFF);
     apply_theme();
     lv_obj_move_foreground(core_obj_);
     lv_obj_remove_flag(core_obj_, LV_OBJ_FLAG_HIDDEN);
@@ -191,6 +230,12 @@ void HelpPopup::hide() {
 bool HelpPopup::visible() const {
     return core_obj_ && lv_obj_is_valid(core_obj_) &&
            !lv_obj_has_flag(core_obj_, LV_OBJ_FLAG_HIDDEN);
+}
+
+void HelpPopup::scroll(int direction) {
+    if (content_ && visible()) {
+        lv_obj_scroll_by_bounded(content_, 0, -direction * kScrollStep, LV_ANIM_ON);
+    }
 }
 
 void HelpPopup::update_rows(model::AppPage page) {
@@ -221,6 +266,11 @@ void HelpPopup::apply_theme() {
     lv_obj_set_style_bg_opa(page_badge_, LV_OPA_20, 0);
     lv_obj_set_style_text_color(page_badge_, colors.primary, 0);
     lv_obj_set_style_text_color(footer_, colors.text_disabled, 0);
+    lv_obj_set_style_bg_color(content_, colors.text_disabled, LV_PART_SCROLLBAR);
+    for (std::size_t i = 0; i < headings_.size(); ++i) {
+        lv_obj_set_style_text_color(headings_[i], colors.primary, 0);
+        lv_obj_set_style_text_color(paragraphs_[i], colors.text, 0);
+    }
     for (auto& row : rows_) {
         lv_obj_set_style_text_color(row.key, colors.primary, 0);
         lv_obj_set_style_text_color(row.action, colors.text, 0);

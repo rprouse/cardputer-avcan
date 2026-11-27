@@ -31,6 +31,8 @@ public:
     void show(model::AppPage page);
     void hide();
     bool visible() const;
+    // Scrolls the help text; direction is -1 (up) or 1 (down).
+    void scroll(int direction);
 
 private:
     struct RowWidgets {
@@ -50,6 +52,9 @@ private:
     lv_obj_t* title_{nullptr};
     lv_obj_t* page_badge_{nullptr};
     lv_obj_t* footer_{nullptr};
+    lv_obj_t* content_{nullptr};
+    std::array<lv_obj_t*, 2> headings_{};
+    std::array<lv_obj_t*, 2> paragraphs_{};
     std::array<RowWidgets, 6> rows_{};
 };
 

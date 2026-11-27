@@ -96,7 +96,7 @@ Arrow keys are `Z` / `X` / `C` / `F` (left / down / right / up), with or without
 | Up / Down | Scroll the problem or section text |
 | `ESC` | Back to the Danger page |
 | Hold `ESC` | Exit (from the Danger page) |
-| `Fn`+`H` | Keyboard help |
+| `Fn`+`H` | Keyboard help, forecast sources and disclaimer (`Fn`+Up/Down to scroll) |
 
 Location list (letters jump here, so use `Fn` for the arrows):
 
@@ -118,6 +118,12 @@ No API keys are needed. Each source is a `ForecastProvider` (see [Project Overvi
 - The app checks at launch, every hour while running, and every 2 minutes after a failed download. `R` downloads immediately. The last forecast is saved and shown when offline.
 - Text fields arrive as HTML (or plain text with `*` lists) and are converted to plain UTF-8 text.
 - The device needs a working network connection and the `ca-certificates` package (a dependency of the Debian package) to verify the HTTPS connection.
+
+### Attribution and Disclaimer
+
+Forecasts are the work of [Avalanche Canada](https://avalanche.ca), the US avalanche centers published through [avalanche.org](https://avalanche.org), and the [European Avalanche Warning Services](https://www.avalanches.org) (bulletins via [avalanche.report](https://avalanche.report)). This app is not affiliated with or endorsed by any of them.
+
+Forecasts may be late, incomplete or shortened to fit the screen. Always read the full official forecast and get avalanche training before entering avalanche terrain. Use at your own risk.
 
 ## Location Lists
 
