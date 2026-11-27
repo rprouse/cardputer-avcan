@@ -4,10 +4,10 @@
   "version": "0.1.0",
   "description": "Avalanche forecasts for Canada, the US and Europe on CardputerZero",
   "store": {
-    "summary": "Avalanche forecasts for Canada, the US and Europe: danger ratings, problems and advice.",
+    "summary": "Avalanche forecasts for Canada, the US and Europe: danger, problems and advice.",
     "description": "Avalanche Forecast downloads the avalanche forecast for a location you choose and shows it on the CardputerZero. It covers Avalanche Canada (44 places, English or French), every avalanche.org forecast zone in the United States, and about 570 regions of the European EAWS warning services in 16 countries, with the forecast text in the language you pick. See danger ratings by elevation band, each avalanche problem with an aspect and elevation rose, and the forecaster's summaries and advice. Your location is saved, the last forecast is kept for offline use, and it is flagged when it is out of date.",
     "categories": [
-      "Utilities"
+      "Lifestyle"
     ],
     "screenshots": [
       "screenshot/avalanche-forecast-light.png",
