@@ -1,0 +1,235 @@
+/*
+ * SPDX-License-Identifier: MIT
+ */
+
+#include "danger_screen.h"
+
+#include "asset_manager.h"
+#include "bindings.h"
+#include "theme.h"
+
+#include <ctime>
+#include <string>
+
+namespace screen {
+namespace {
+
+constexpr int32_t kPadX = 8;
+constexpr int32_t kInfoY = 2;
+constexpr int32_t kHeaderY = 18;
+constexpr int32_t kRowsTop = 33;
+constexpr int32_t kRowHeight = 23;
+constexpr int32_t kRowGap = 2;
+constexpr int32_t kBandLabelWidth = 60;
+constexpr int32_t kCellX = kPadX + kBandLabelWidth + 2;
+constexpr int32_t kCellWidth = 80;
+constexpr int32_t kCellGap = 2;
+
+constexpr const char* kBandNames[model::kBandCount] = {"Alpine", "Treeline", "Below TL"};
+
+const lv_font_t* font_or(const lv_font_t* font, const lv_font_t* fallback) {
+    return font ? font : fallback;
+}
+
+void set_hidden(lv_obj_t* obj, bool hidden) {
+    if (hidden) {
+        lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+    }
+    else {
+        lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+std::string rating_text(const model::BandRating& rating) {
+    if (rating.danger != model::Danger::NoRating) {
+        return model::danger_name(rating.danger);
+    }
+    // "Early Season", "Spring", ...; keep it short enough for the cell.
+    if (!rating.display.empty() && rating.display.size() <= 13) {
+        return rating.display;
+    }
+    return "No rating";
+}
+
+} // namespace
+
+DangerScreen::DangerScreen(viewmodel::BaseViewModel& view_model, app::AssetManager& assets)
+    : BaseScreen(view_model, assets) {
+    init();
+}
+
+void DangerScreen::build_content(lv_obj_t* content) {
+    const auto* small_font =
+        font_or(assets().load_standard_font(11, app::StandardFontWeight::Regular), &lv_font_montserrat_12);
+    const auto* header_font = font_or(assets().load_standard_font(12), &lv_font_montserrat_12);
+    const auto* cell_font = font_or(assets().load_standard_font(12), &lv_font_montserrat_12);
+
+    issued_label_ = lv_label_create(content);
+    lv_obj_set_style_text_font(issued_label_, small_font, 0);
+    lv_label_set_long_mode(issued_label_, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(issued_label_, 186, 14);
+    lv_obj_set_pos(issued_label_, kPadX, kInfoY);
+
+    status_label_ = lv_label_create(content);
+    lv_obj_set_style_text_font(status_label_, small_font, 0);
+    lv_obj_set_style_text_align(status_label_, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_label_set_long_mode(status_label_, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(status_label_, 116, 14);
+    lv_obj_align(status_label_, LV_ALIGN_TOP_RIGHT, -kPadX, kInfoY);
+
+    grid_ = lv_obj_create(content);
+    lv_obj_remove_style_all(grid_);
+    lv_obj_set_size(grid_, LV_PCT(100), LV_PCT(100));
+    lv_obj_clear_flag(grid_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(grid_, LV_OBJ_FLAG_CLICKABLE);
+
+    for (std::size_t day = 0; day < day_labels_.size(); ++day) {
+        auto* label = lv_label_create(grid_);
+        lv_obj_set_style_text_font(label, header_font, 0);
+        lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+        lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
+        lv_obj_set_size(label, kCellWidth, 15);
+        lv_obj_set_pos(label, kCellX + static_cast<int32_t>(day) * (kCellWidth + kCellGap), kHeaderY);
+        day_labels_[day] = label;
+    }
+
+    for (int band = 0; band < model::kBandCount; ++band) {
+        const int32_t y = kRowsTop + band * (kRowHeight + kRowGap);
+        auto* band_label = lv_label_create(grid_);
+        lv_obj_set_style_text_font(band_label, header_font, 0);
+        lv_label_set_text(band_label, kBandNames[band]);
+        lv_obj_set_width(band_label, kBandLabelWidth);
+        lv_obj_set_pos(band_label, kPadX, y + (kRowHeight - 15) / 2);
+        band_labels_[band] = band_label;
+
+        for (std::size_t day = 0; day < model::kForecastDays; ++day) {
+            auto& cell = cells_[band][day];
+            cell.box = lv_obj_create(grid_);
+            lv_obj_remove_style_all(cell.box);
+            lv_obj_clear_flag(cell.box, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_clear_flag(cell.box, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_set_size(cell.box, kCellWidth, kRowHeight);
+            lv_obj_set_pos(cell.box, kCellX + static_cast<int32_t>(day) * (kCellWidth + kCellGap), y);
+            lv_obj_set_style_radius(cell.box, 4, 0);
+            lv_obj_set_style_bg_opa(cell.box, LV_OPA_COVER, 0);
+            lv_obj_set_style_border_width(cell.box, 1, 0);
+
+            cell.label = lv_label_create(cell.box);
+            lv_obj_set_style_text_font(cell.label, cell_font, 0);
+            lv_label_set_long_mode(cell.label, LV_LABEL_LONG_CLIP);
+            lv_obj_set_width(cell.label, kCellWidth - 4);
+            lv_obj_set_style_text_align(cell.label, LV_TEXT_ALIGN_CENTER, 0);
+            lv_obj_center(cell.label);
+        }
+    }
+
+    message_label_ = lv_label_create(content);
+    lv_obj_set_style_text_font(message_label_, small_font, 0);
+    lv_obj_set_style_text_align(message_label_, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(message_label_, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(message_label_, view::kScreenWidth - 4 * kPadX);
+    lv_obj_align(message_label_, LV_ALIGN_TOP_MID, 0, 40);
+
+    reactive::observe_obj(content, view_model().forecast_revision_subject(), refresh_cb, this);
+    reactive::observe_obj(content, view_model().dark_mode_subject(), refresh_cb, this);
+    render();
+}
+
+void DangerScreen::render() {
+    const auto& fm = view_model().forecast();
+    const auto& forecast = fm.forecast();
+    const auto colors = view::palette(view_model().is_dark_mode());
+    const std::time_t now = std::time(nullptr);
+    const auto freshness = model::forecast_freshness(forecast, now);
+
+    // Status (right): download state. Issued (left): forecast age, flagged when out of date.
+    const auto status = view_model().status_text();
+    lv_label_set_text(status_label_, status.c_str());
+    lv_obj_set_style_text_color(
+        status_label_,
+        fm.fetch_state() == model::FetchState::Error ? colors.warning : colors.muted,
+        0);
+
+    if (!fm.has_forecast()) {
+        lv_label_set_text(issued_label_, "");
+        set_hidden(grid_, true);
+        set_hidden(message_label_, false);
+        std::string message;
+        lv_color_t color = colors.text;
+        if (!fm.has_location()) {
+            message = "Press 7 to choose a location.";
+        }
+        else if (fm.fetch_state() == model::FetchState::Error) {
+            message = fm.error() + "\n\nPress R to try again, or 7 for another location.";
+            color = colors.error;
+        }
+        else {
+            message = "Downloading the forecast from Avalanche Canada...";
+        }
+        lv_label_set_text(message_label_, message.c_str());
+        lv_obj_set_style_text_color(message_label_, color, 0);
+        return;
+    }
+    set_hidden(grid_, false);
+    set_hidden(message_label_, true);
+
+    const std::string issued = model::format_local_time(forecast.issued, "%a %b %d, %H:%M");
+    std::string issued_text = "Issued " + issued;
+    lv_color_t issued_color = colors.muted;
+    switch (freshness) {
+        case model::Freshness::Overdue:
+            issued_text = "Not yet updated, issued " + issued;
+            issued_color = colors.warning;
+            break;
+        case model::Freshness::Expired:
+            issued_text = "Expired, issued " + issued;
+            issued_color = colors.error;
+            break;
+        case model::Freshness::Unknown:
+            issued_text = "Clock not set, issued " + issued;
+            issued_color = colors.warning;
+            break;
+        case model::Freshness::Fresh:
+        default:
+            break;
+    }
+    lv_label_set_text(issued_label_, issued_text.c_str());
+    lv_obj_set_style_text_color(issued_label_, issued_color, 0);
+
+    const bool clock_set = freshness != model::Freshness::Unknown;
+    const long today = clock_set ? model::local_day_number(now) : 0;
+    for (std::size_t day = 0; day < model::kForecastDays; ++day) {
+        const auto& rating = forecast.days[day];
+        // Fade days that are already over so they aren't mistaken for today.
+        const bool past = clock_set && rating.date != 0 && model::local_day_number(rating.date) < today;
+        const lv_opa_t opa = past ? LV_OPA_40 : LV_OPA_COVER;
+
+        lv_label_set_text(day_labels_[day], rating.label.empty() ? "-" : rating.label.c_str());
+        lv_obj_set_style_text_color(day_labels_[day], colors.primary, 0);
+        lv_obj_set_style_opa(day_labels_[day], opa, 0);
+
+        for (int band = 0; band < model::kBandCount; ++band) {
+            const auto& band_rating = rating.bands[band];
+            auto& cell = cells_[band][day];
+            lv_obj_set_style_bg_color(cell.box, lv_color_hex(model::danger_color(band_rating.danger)), 0);
+            lv_obj_set_style_border_color(cell.box, colors.border, 0);
+            lv_obj_set_style_opa(cell.box, opa, 0);
+            lv_label_set_text(cell.label, rating_text(band_rating).c_str());
+            lv_obj_set_style_text_color(cell.label, lv_color_hex(model::danger_text_color(band_rating.danger)), 0);
+        }
+    }
+
+    for (auto* label : band_labels_) {
+        lv_obj_set_style_text_color(label, colors.text, 0);
+    }
+}
+
+void DangerScreen::refresh_cb(lv_observer_t* observer, lv_subject_t* subject) {
+    LV_UNUSED(subject);
+    auto* screen = static_cast<DangerScreen*>(lv_observer_get_user_data(observer));
+    if (screen && screen->message_label_) {
+        screen->render();
+    }
+}
+
+} // namespace screen
