@@ -12,7 +12,7 @@ set(APP_DEBIAN_REVISION "rev1" CACHE STRING "Debian package revision/vendor suff
 set(APP_DEBIAN_ARCHITECTURE "arm64" CACHE STRING "Debian package architecture")
 # czdev publish requires this email to belong to the publishing GitHub account.
 set(APP_MAINTAINER "Rob Prouse <493828+rprouse@users.noreply.github.com>" CACHE STRING "Debian package maintainer")
-set(APP_PACKAGE_DESCRIPTION "Avalanche Canada forecast for CardputerZero" CACHE STRING "Debian package summary")
+set(APP_PACKAGE_DESCRIPTION "Avalanche forecasts for Canada, the US and Europe on CardputerZero" CACHE STRING "Debian package summary")
 
 set(APP_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/package")
 configure_file(

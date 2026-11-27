@@ -18,20 +18,24 @@
 
 # Avalanche Forecast for CardputerZero
 
-The [Avalanche Canada](https://avalanche.ca) forecast for your area, on the CardputerZero.
+The avalanche forecast for your area, on the CardputerZero: [Avalanche Canada](https://avalanche.ca) in Canada, the [avalanche.org](https://avalanche.org) centers in the United States, and the [EAWS](https://www.avalanches.org) warning services across Europe.
 
-Pick a location once and the app downloads its forecast at launch and every hour while it runs. The last forecast is saved, so it still shows with no connection. Forecasts cover Canada only.
+Pick a location once and the app downloads its forecast at launch and every hour while it runs. The last forecast is saved, so it still shows with no connection.
 
 A simplified port of [esp32_avalanche](https://github.com/rprouse/esp32_avalanche) (an ESP32 wall display) to the CardputerZero's 320x170 screen and keyboard. The weather pages from that project are not included. Built from the [CardputerZero application template](https://github.com/CardputerZero/Template).
 
 > [!CAUTION]
-> This app is a convenience, not a substitute for reading the full forecast at avalanche.ca, getting avalanche training, and making your own decisions in the field.
+> This app is a convenience, not a substitute for reading the full forecast from your avalanche center, getting avalanche training, and making your own decisions in the field.
 
 ## Pages
 
 ### Danger
 
-Danger ratings for the next three days in the alpine, treeline and below-treeline bands, coloured with the North American Public Avalanche Danger Scale. Days that have passed are faded.
+Danger ratings by elevation band, coloured with the five-level avalanche danger scale (the North American and European scales use the same levels and colours). Days that have passed are faded.
+
+- **Canada**: the next three days for the alpine, treeline and below-treeline bands.
+- **United States**: today and tomorrow for the upper, middle and lower bands, or the overall danger when the center publishes only a summary.
+- **Europe**: the bulletin's day for each elevation band it uses (for example above and below 2600 m), split into morning and afternoon when the danger changes during the day.
 
 The top line shows when the forecast was issued and when it was downloaded. It warns when the forecast may be stale:
 
@@ -44,15 +48,21 @@ The top line shows when the forecast was issued and when it was downloaded. It w
 
 ### Problems
 
-One avalanche problem at a time, with an aspect and elevation rose (centre: alpine, middle: treeline, outside: below treeline; affected areas in blue), elevations, aspects, likelihood, expected size and the forecaster's comment.
+One avalanche problem at a time, with an aspect and elevation rose (centre: highest band, outside: lowest; affected areas in blue), elevations, aspects, likelihood or frequency and stability, expected size and the forecaster's comment.
+
+<p align="center"><img src="./screenshot/avalanche-forecast-problems.png" alt="Problems page for a region in Tyrol" width="315" /></p>
 
 ### Details
 
-The forecast's text, one section at a time: highlights, travel and terrain advice, avalanche, snowpack and weather summaries, confidence, and an About section with the full region name, forecaster and issue times.
+The forecast's text, one section at a time, in the language you chose: for example highlights, travel advice, avalanche, snowpack and weather summaries, and an About section with the full region name, forecaster, issue times and a link to the full forecast.
+
+<p align="center"><img src="./screenshot/avalanche-forecast-details.png" alt="Details page with a Swiss bulletin in French" width="315" /></p>
 
 ### Location
 
-Pick a country, then a region, then (when the forecast is published in more than one) a language. Your choice is saved (see [Build Options](#build-options) for the file).
+Pick a country, then a region, then (when the forecast is published in more than one) a language. Your choice is saved (see [Build Options](#build-options) for the file). On first launch the app opens here.
+
+<p align="center"><img src="./screenshot/avalanche-forecast-location.png" alt="Country list on the Location page" width="315" /></p>
 
 - **Canada**: 44 towns, passes and ski areas, each a point inside an Avalanche Canada forecast region. English or French (Quebec defaults to French).
 - **United States**: every avalanche.org forecast zone (107, with Colorado split into its named zones), in English.
@@ -204,7 +214,7 @@ Asset lookup order:
 2. source-tree `assets/` for development
 3. `/usr/share/<APP_NAME>/` for installed deployments
 
-Settings live in `config/avalanche-forecast.conf`:
+Settings live in `config/avalanche-forecast.conf`. It ships with no location; after picking one it looks like:
 
 ```ini
 [application]

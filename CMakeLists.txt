@@ -70,7 +70,7 @@ add_subdirectory("${lvgl_SOURCE_DIR}" "${lvgl_BINARY_DIR}" EXCLUDE_FROM_ALL)
 set(LVGL_SOURCE_DIR "${lvgl_SOURCE_DIR}")
 get_filename_component(LVGL_INCLUDE_PARENT "${LVGL_SOURCE_DIR}" DIRECTORY)
 
-# nlohmann/json - parses the Avalanche Canada forecast (header only)
+# nlohmann/json - parses the forecast APIs (header only)
 FetchContent_Declare(
     nlohmann_json
     URL      https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz

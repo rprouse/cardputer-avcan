@@ -2,16 +2,17 @@
   "app_name": "Avalanche Forecast",
   "package_name": "avalanche-forecast",
   "version": "0.1.0",
-  "description": "Avalanche Canada forecast for CardputerZero",
+  "description": "Avalanche forecasts for Canada, the US and Europe on CardputerZero",
   "store": {
-    "summary": "The Avalanche Canada forecast for your area: danger ratings, problems and advice.",
-    "description": "Avalanche Forecast downloads the daily Avalanche Canada forecast for a location you choose and shows it on the CardputerZero. See three days of danger ratings for the alpine, treeline and below-treeline bands, each avalanche problem with an aspect and elevation rose, likelihood and size, and the highlights, travel advice, summaries and confidence. Pick from more than 40 places across BC, Alberta, Yukon, Quebec and Newfoundland; your choice is saved. The last forecast is kept for offline use and flagged when it is out of date. Forecasts cover Canada only.",
+    "summary": "Avalanche forecasts for Canada, the US and Europe: danger ratings, problems and advice.",
+    "description": "Avalanche Forecast downloads the avalanche forecast for a location you choose and shows it on the CardputerZero. It covers Avalanche Canada (44 places, English or French), every avalanche.org forecast zone in the United States, and about 570 regions of the European EAWS warning services in 16 countries, with the forecast text in the language you pick. See danger ratings by elevation band, each avalanche problem with an aspect and elevation rose, and the forecaster's summaries and advice. Your location is saved, the last forecast is kept for offline use, and it is flagged when it is out of date.",
     "categories": [
       "Utilities"
     ],
     "screenshots": [
       "screenshot/avalanche-forecast-light.png",
       "screenshot/avalanche-forecast-problems.png",
+      "screenshot/avalanche-forecast-details.png",
       "screenshot/avalanche-forecast-dark.png",
       "screenshot/avalanche-forecast-location.png"
     ],
