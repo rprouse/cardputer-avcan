@@ -16,7 +16,7 @@ public:
     ProblemsScreen(viewmodel::BaseViewModel& view_model, app::AssetManager& assets);
 
 private:
-    static constexpr std::size_t kFieldCount = 4;
+    static constexpr std::size_t kFieldCount = 5;
 
     struct Field {
         lv_obj_t* row{nullptr};

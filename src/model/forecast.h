@@ -4,18 +4,16 @@
 
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <ctime>
 #include <string>
 #include <vector>
 
-// Avalanche Canada forecast data, mapped from the point-forecast API:
-//   GET https://api.avalanche.ca/forecasts/en/products/point?lat=..&long=..
-// Text fields are plain text (HTML already stripped).
+// Provider-neutral avalanche forecast. Each ForecastProvider (Avalanche Canada, avalanche.org,
+// EAWS, ...) maps its API onto this model. Text fields are plain text (HTML already stripped).
 namespace model {
 
-// North American Public Avalanche Danger Scale.
+// North American Public Avalanche Danger Scale (the European scale uses the same five levels).
 enum class Danger : uint8_t {
     NoRating = 0,
     Low,
@@ -25,70 +23,68 @@ enum class Danger : uint8_t {
     Extreme,
 };
 
-constexpr std::size_t kForecastDays = 3;
-
-// Elevation bands, used to index Problem::aspect_mask and DayRating::bands.
-enum Band : uint8_t {
-    kAlpine = 0,
-    kTreeline = 1,
-    kBelowTreeline = 2,
-    kBandCount = 3,
-};
-
 // Aspects N, NE, E, SE, S, SW, W, NW (bit 0 = N, clockwise).
 constexpr int kAspectCount = 8;
 
-struct BandRating {
+struct Rating {
     Danger danger{Danger::NoRating};
-    // The API's own text, e.g. "Early Season" when there is no rating.
+    // The source's own text, e.g. "Early Season" when there is no rating.
     std::string display;
 };
 
-struct DayRating {
+// One column on the Danger page: a day (or part of a day).
+struct ForecastDay {
     std::string label;   // e.g. "Thursday"
-    std::time_t date{0}; // UTC instant within that day (the API sends 23:00Z)
-    std::array<BandRating, kBandCount> bands{};
+    std::time_t date{0}; // UTC instant within that day, used to fade days that are over
+    // One rating per elevation band, in the same order as Forecast::band_labels.
+    std::vector<Rating> ratings;
+};
+
+struct ProblemField {
+    std::string label; // e.g. "Likelihood"
+    std::string value; // e.g. "Possible to likely"
 };
 
 struct Problem {
-    std::string type;       // e.g. "Wind Slab"
-    std::string elevations; // e.g. "Alpine, Treeline"
-    std::string aspects;    // e.g. "N, NE, E" or "All aspects"
-    std::string likelihood; // e.g. "Possible to likely"
-    std::string size;       // e.g. "1 - 2"
+    std::string type; // e.g. "Wind Slab"
+    // Shown as label/value rows; empty values are skipped.
+    std::vector<ProblemField> fields;
     std::string comment;
+    // Affected aspects per ring of the rose, innermost (highest elevation) first:
+    // ring_masks[ring] bit i = aspect i. One to three rings.
+    std::vector<uint8_t> ring_masks;
+};
 
-    // aspect_mask[band] bit i = aspect i is affected in that band.
-    std::array<uint8_t, kBandCount> aspect_mask{};
-    float likelihood_min{0}; // 1 unlikely .. 5 almost certain
-    float likelihood_max{0};
-    float size_min{0}; // destructive size 1 .. 5, half sizes allowed
-    float size_max{0};
+// One page of text on the Details screen.
+struct DetailSection {
+    std::string title;
+    std::string text;
 };
 
 struct Forecast {
     bool valid{false};
-    std::string title; // API region title (list of sub-areas)
-    std::string owner; // e.g. "Avalanche Canada", "Parks Canada"
+    std::string title;  // region name from the source
+    std::string owner;  // forecasting service, e.g. "Avalanche Canada", "Parks Canada"
+    std::string source; // shown in About, e.g. "Avalanche Canada (avalanche.ca)"
+    std::string language; // ISO 639-1 code of the text, e.g. "en"
     std::time_t issued{0};
     std::time_t valid_until{0};
-    std::array<DayRating, kForecastDays> days{};
+    // Rows of the Danger page, highest elevation first, e.g. "Alpine", "Treeline", "Below TL".
+    std::vector<std::string> band_labels;
+    // Columns of the Danger page (one to three).
+    std::vector<ForecastDay> days;
     std::vector<Problem> problems;
-    std::string highlights;
-    std::vector<std::string> travel_advice;
-    std::string avalanche_summary;
-    std::string snowpack_summary;
-    std::string weather_summary;
-    std::string confidence;
+    // Text sections in display order (the About section is added by ForecastModel).
+    std::vector<DetailSection> sections;
 };
 
-// Parses an API response. Returns false (with a short reason) when the JSON is invalid or the
-// location has no forecast.
-bool parse_forecast(const std::string& json, Forecast& out, std::string& error);
-
-// Converts the API's HTML snippets to plain text with bullets and paragraph breaks. Characters the
+// Converts HTML snippets to plain text with bullets and paragraph breaks. Characters the
 // fallback fonts lack (curly quotes, dashes, accents) are mapped to ASCII.
 std::string html_to_text(const std::string& html);
+
+// ISO 8601 date-time -> UTC epoch seconds, or 0. Honours a trailing "Z" or "+hh:mm"/"-hh:mm"
+// offset; times without one are taken to be `default_offset_seconds` ahead of UTC.
+std::time_t parse_iso8601(const std::string& text, long default_offset_seconds = 0);
 
 // Short scale name, e.g. "Considerable", or "" for NoRating.
 const char* danger_name(Danger danger);

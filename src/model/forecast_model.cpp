@@ -120,25 +120,7 @@ std::vector<DetailSection> ForecastModel::detail_sections() const {
     if (!forecast_.valid) {
         return sections;
     }
-    const auto add = [&sections](const char* title, const std::string& text) {
-        if (!text.empty()) {
-            sections.push_back({title, text});
-        }
-    };
-
-    add("Highlights", forecast_.highlights);
-    std::string advice;
-    for (const auto& item : forecast_.travel_advice) {
-        if (!advice.empty()) {
-            advice += "\n";
-        }
-        advice += "\xE2\x80\xA2 " + item;
-    }
-    add("Travel advice", advice);
-    add("Avalanche summary", forecast_.avalanche_summary);
-    add("Snowpack summary", forecast_.snowpack_summary);
-    add("Weather summary", forecast_.weather_summary);
-    add("Confidence", forecast_.confidence);
+    sections = forecast_.sections;
 
     std::string about = "Region: " + forecast_.title;
     if (!forecast_.owner.empty()) {
@@ -154,8 +136,10 @@ std::vector<DetailSection> ForecastModel::detail_sections() const {
         about += std::string(from_cache_ ? "\nSaved: " : "\nDownloaded: ") +
                  format_local_time(fetched_at_, "%a %b %d, %H:%M");
     }
-    about += "\n\nSource: Avalanche Canada (avalanche.ca)";
-    add("About", about);
+    if (!forecast_.source.empty()) {
+        about += "\n\nSource: " + forecast_.source;
+    }
+    sections.push_back({"About", about});
     return sections;
 }
 

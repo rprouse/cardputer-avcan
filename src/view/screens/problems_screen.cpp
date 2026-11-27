@@ -23,8 +23,6 @@ constexpr int32_t kDetailsWidth = view::kScreenWidth - kDetailsX - 4;
 constexpr int32_t kKeyWidth = 66;
 constexpr int32_t kScrollStep = 40;
 
-constexpr const char* kFieldNames[] = {"Elevation", "Aspects", "Likelihood", "Size"};
-
 const lv_font_t* font_or(const lv_font_t* font, const lv_font_t* fallback) {
     return font ? font : fallback;
 }
@@ -121,7 +119,6 @@ void ProblemsScreen::build_content(lv_obj_t* content) {
 
         field.key = lv_label_create(field.row);
         lv_obj_set_style_text_font(field.key, small_font, 0);
-        lv_label_set_text(field.key, kFieldNames[i]);
         lv_obj_set_width(field.key, kKeyWidth);
         lv_obj_set_pos(field.key, 0, 0);
 
@@ -185,15 +182,19 @@ void ProblemsScreen::render() {
                           static_cast<unsigned>(count));
     lv_obj_align(position_label_, LV_ALIGN_TOP_RIGHT, -kPadX, kTitleY + 2);
 
-    const std::string* values[kFieldCount] = {&problem->elevations,
-                                              &problem->aspects,
-                                              &problem->likelihood,
-                                              &problem->size};
+    // Fill rows with the non-empty fields, in order.
+    std::size_t next = 0;
+    for (const auto& item : problem->fields) {
+        if (item.value.empty() || next >= fields_.size()) {
+            continue;
+        }
+        auto& field = fields_[next++];
+        lv_label_set_text(field.key, item.label.c_str());
+        lv_label_set_text(field.value, item.value.c_str());
+    }
     for (std::size_t i = 0; i < fields_.size(); ++i) {
         auto& field = fields_[i];
-        const bool empty = values[i]->empty();
-        set_hidden(field.row, empty);
-        lv_label_set_text(field.value, values[i]->c_str());
+        set_hidden(field.row, i >= next);
         lv_obj_set_style_text_color(field.key, colors.muted, 0);
         lv_obj_set_style_text_color(field.value, colors.text, 0);
     }
@@ -233,7 +234,11 @@ void ProblemsScreen::draw_rose_cb(lv_event_t* event) {
     lv_area_t area;
     lv_obj_get_coords(obj, &area);
     const int32_t radius = lv_area_get_width(&area) / 2;
-    const int32_t ring = radius / 3;
+    const auto rings = static_cast<int32_t>(problem->ring_masks.size());
+    if (rings == 0) {
+        return;
+    }
+    const int32_t ring = radius / rings;
 
     lv_draw_arc_dsc_t dsc;
     lv_draw_arc_dsc_init(&dsc);
@@ -241,9 +246,9 @@ void ProblemsScreen::draw_rose_cb(lv_event_t* event) {
     dsc.center.y = area.y1 + radius;
     dsc.rounded = 0;
 
-    for (int band = 0; band < model::kBandCount; ++band) {
-        const uint8_t bits = problem->aspect_mask[band];
-        // The centre (alpine) is a full pie; the outer rings leave a 1 px gap inside them.
+    for (int32_t band = 0; band < rings; ++band) {
+        const uint8_t bits = problem->ring_masks[band];
+        // The centre (highest band) is a full pie; the outer rings leave a 1 px gap inside them.
         dsc.radius = static_cast<uint16_t>(ring * (band + 1));
         dsc.width = band == 0 ? ring : ring - 1;
         for (int aspect = 0; aspect < model::kAspectCount; ++aspect) {

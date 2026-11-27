@@ -10,6 +10,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace platform {
 
@@ -17,6 +18,8 @@ struct HttpResult {
     uint32_t request_id{0};
     bool ok{false};
     long status{0};
+    // The URL that produced this result.
+    std::string url;
     std::string body;
     std::string error;
 };
@@ -26,7 +29,8 @@ struct HttpResult {
 HttpResult http_get(const std::string& url, const std::atomic<bool>* cancel = nullptr);
 
 // Runs HTTP GETs on a worker thread so the LVGL loop never blocks. Only the newest request is
-// kept: asking again while one is queued replaces it.
+// kept: asking again while one is queued replaces it. A request is a list of URLs tried in order:
+// a 404 moves on to the next one, any other answer (or a network error) ends the request.
 class HttpFetcher {
 public:
     HttpFetcher();
@@ -35,8 +39,8 @@ public:
     HttpFetcher(const HttpFetcher&) = delete;
     HttpFetcher& operator=(const HttpFetcher&) = delete;
 
-    // Queues a GET and returns its id (never 0).
-    uint32_t request(const std::string& url);
+    // Queues a request and returns its id (never 0).
+    uint32_t request(std::vector<std::string> urls);
     bool busy() const;
     // Moves the newest unread result into `result`. Returns false when nothing new arrived.
     bool take_result(HttpResult& result);
@@ -46,7 +50,7 @@ private:
 
     mutable std::mutex mutex_;
     std::condition_variable wake_;
-    std::string queued_url_;
+    std::vector<std::string> queued_urls_;
     uint32_t queued_id_{0};
     uint32_t next_id_{1};
     bool in_flight_{false};

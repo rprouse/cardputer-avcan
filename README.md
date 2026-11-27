@@ -2,21 +2,21 @@
   <picture>
     <source
       media="(prefers-color-scheme: dark)"
-      srcset="./screenshot/avalanche-forecast-ca-dark.png"
+      srcset="./screenshot/avalanche-forecast-dark.png"
     />
     <source
       media="(prefers-color-scheme: light)"
-      srcset="./screenshot/avalanche-forecast-ca-light.png"
+      srcset="./screenshot/avalanche-forecast-light.png"
     />
   <img
-    src="./screenshot/avalanche-forecast-ca-light.png"
-    alt="Avalanche Forecast CA running in the desktop simulator"
+    src="./screenshot/avalanche-forecast-light.png"
+    alt="Avalanche Forecast running in the desktop simulator"
     width="315"
   />
   </picture>
 </p>
 
-# Avalanche Forecast CA for CardputerZero
+# Avalanche Forecast for CardputerZero
 
 The [Avalanche Canada](https://avalanche.ca) forecast for your area, on the CardputerZero.
 
@@ -91,7 +91,7 @@ Location list:
 The app keeps the template's MVVM-style structure around LVGL:
 
 - **Platform**: `src/platform/http_fetcher.*` runs downloads on a worker thread so the LVGL loop never blocks.
-- **Model**: `src/model/forecast.*` parses the API response; `forecast_model.*` holds the location, forecast, download state and page selections; `locations.*` is the location list.
+- **Model**: a `ForecastProvider` per source (`avcan_provider.*` for Canada) maps its API onto the shared `Forecast` model in `forecast.*`; `forecast_model.*` holds the location, forecast, download state and page selections; `locations.*` is the location list.
 - **View model**: `BaseViewModel` owns the fetcher, schedules downloads on an LVGL timer, reads and writes the forecast cache, and publishes changes through LVGL subjects.
 - **View**: one screen per page under `src/view/screens/`, re-rendered when the forecast or theme subjects change.
 
@@ -127,7 +127,9 @@ The app keeps the template's MVVM-style structure around LVGL:
 - `src/app/asset_manager.*`: resolves runtime assets from the optional CMake asset root, source tree `assets/`, and installed `/usr/share/<APP_NAME>/` path.
 - `src/app/screen_manager.cpp`: switches LVGL screens when the current page subject changes.
 - `src/platform/http_fetcher.*`: HTTPS GETs on a worker thread (WinHTTP on Windows, libcurl elsewhere) and the cache file helpers.
-- `src/model/forecast.*`: forecast data model, JSON parser (nlohmann/json), HTML-to-text and danger-scale colours.
+- `src/model/forecast.*`: provider-neutral forecast model (bands, days, problems, text sections), HTML-to-text, ISO 8601 times and danger-scale colours.
+- `src/model/forecast_provider.*`: the `ForecastProvider` interface (URLs to try, response parser) and `provider_for()`.
+- `src/model/avcan_provider.*`: Avalanche Canada provider (JSON via nlohmann/json).
 - `src/model/locations.*`: the built-in list of forecast locations.
 - `src/model/forecast_model.*`: chosen location, latest forecast, download state and page selections.
 - `src/view/screens/danger_screen.*`, `problems_screen.*`, `details_screen.*`, `location_screen.*`: the four pages.
@@ -147,9 +149,9 @@ Common CMake cache options:
 | Option | Default | Description |
 | --- | --- | --- |
 | `USE_DESKTOP` | `ON` | Build SDL desktop simulator when `ON`; build embedded Linux target when `OFF`. |
-| `APP_NAME` | `avalanche-forecast-ca` | Application name used by installed asset lookup. |
+| `APP_NAME` | `avalanche-forecast` | Application name used by installed asset lookup. |
 | `APP_ASSETS_ROOT` | empty | Optional runtime asset root. Expected layout includes `fonts/`, `images/`, etc. |
-| `APP_CONFIG_FILE` | platform default | Optional config path. Defaults to `config/avalanche-forecast-ca.conf` for desktop builds and `/etc/avalanche-forecast-ca.conf` for device builds. |
+| `APP_CONFIG_FILE` | platform default | Optional config path. Defaults to `config/avalanche-forecast.conf` for desktop builds and `/etc/avalanche-forecast.conf` for device builds. |
 | `APP_KEY_INPUT_DEVICE` | empty | Optional Linux evdev device path, e.g. `/dev/input/event0`. Empty means auto-scan `/dev/input/event*`. |
 | `APP_FRAMEBUFFER_DEVICE` | `/dev/fb0` | Linux framebuffer device used by embedded builds when `APP_USE_DRM=OFF`. |
 | `APP_USE_DRM` | `OFF` | Use LVGL's Linux DRM/KMS backend instead of fbdev for embedded builds. |
@@ -162,7 +164,7 @@ Asset lookup order:
 2. source-tree `assets/` for development
 3. `/usr/share/<APP_NAME>/` for installed deployments
 
-Settings live in `config/avalanche-forecast-ca.conf`:
+Settings live in `config/avalanche-forecast.conf`:
 
 ```ini
 [application]
@@ -179,16 +181,16 @@ Set `dark_mode` to `yes` or `no`. The parser also accepts `true`/`false` and `1`
 inside an Avalanche Canada forecast region by hand; it then appears at the top of the location list.
 With no location, the app opens on the location list.
 
-Installed device builds use `/etc/avalanche-forecast-ca.conf` as the system default. Changing the
+Installed device builds use `/etc/avalanche-forecast.conf` as the system default. Changing the
 theme or location writes a per-user override to
-`$XDG_CONFIG_HOME/avalanche-forecast-ca/avalanche-forecast-ca.conf`, or
-`~/.config/avalanche-forecast-ca/avalanche-forecast-ca.conf` when `XDG_CONFIG_HOME` is not set. The
+`$XDG_CONFIG_HOME/avalanche-forecast/avalanche-forecast.conf`, or
+`~/.config/avalanche-forecast/avalanche-forecast.conf` when `XDG_CONFIG_HOME` is not set. The
 per-user file takes precedence on the next launch. The last downloaded forecast is saved next to it
 as `forecast-cache.json`.
 
 > [!WARNING]
-> Desktop builds read and write `config/avalanche-forecast-ca.conf` in the repository, and that file
-> is installed as `/etc/avalanche-forecast-ca.conf` by the Debian package. Don't commit a location
+> Desktop builds read and write `config/avalanche-forecast.conf` in the repository, and that file
+> is installed as `/etc/avalanche-forecast.conf` by the Debian package. Don't commit a location
 > picked in the simulator, or every install will start with it. The simulator's forecast cache
 > (`config/forecast-cache.json`) is git-ignored.
 
@@ -253,9 +255,9 @@ cmake --build --preset linux-x86-64-dbg
 Run:
 
 ```shell
-./build/linux-x86-64/Debug/avalanche-forecast-ca
+./build/linux-x86-64/Debug/avalanche-forecast
 # or launch release build
-# ./build/linux-x86-64/Release/avalanche-forecast-ca
+# ./build/linux-x86-64/Release/avalanche-forecast
 ```
 
 ### macOS Desktop
@@ -298,9 +300,9 @@ cmake --build --preset darwin-arm64-dbg
 Run:
 
 ```shell
-./build/darwin-arm64/Debug/avalanche-forecast-ca
+./build/darwin-arm64/Debug/avalanche-forecast
 # or launch release build
-# ./build/darwin-arm64/Release/avalanche-forecast-ca
+# ./build/darwin-arm64/Release/avalanche-forecast
 ```
 
 For Intel macOS, use the `darwin-x86-64` configure preset and matching build preset:
@@ -310,9 +312,9 @@ cmake --preset darwin-x86-64
 cmake --build --preset darwin-x86-64-dbg
 # alternatively, you can run release build
 # cmake --build --preset darwin-x86-64-rel
-./build/darwin-x86-64/Debug/avalanche-forecast-ca
+./build/darwin-x86-64/Debug/avalanche-forecast
 # or launch release build
-# ./build/darwin-x86-64/Release/avalanche-forecast-ca
+# ./build/darwin-x86-64/Release/avalanche-forecast
 ```
 
 ### Windows Desktop
@@ -378,11 +380,11 @@ Configure and build with MSVC:
 ```powershell
 cmake --preset win32-msvc
 cmake --build --preset win32-msvc-dbg
-.\build\msvc\Debug\avalanche-forecast-ca.exe
+.\build\msvc\Debug\avalanche-forecast.exe
 
 # alternatively for release build
 # cmake --build --preset win32-msvc-rel
-# .\build\msvc\Release\avalanche-forecast-ca.exe
+# .\build\msvc\Release\avalanche-forecast.exe
 ```
 
 Configure and build with MinGW-w64:
@@ -407,11 +409,11 @@ Configure and build with MinGW-w64:
 ```powershell
 cmake --preset win32-mingw64
 cmake --build --preset win32-mingw64-dbg
-.\build\mingw64\Debug\avalanche-forecast-ca.exe
+.\build\mingw64\Debug\avalanche-forecast.exe
 
 # alternatively for release build
 # cmake --build --preset win32-mingw64-rel
-#.\build\mingw64\Release\avalanche-forecast-ca.exe
+#.\build\mingw64\Release\avalanche-forecast.exe
 ```
 > [!NOTE]
 > `VCPKG` will handle the dependencies during CMake configuration process automatically,
@@ -465,7 +467,7 @@ By default, the debian package is copied to '$HOME' folder, normally it's under 
 On your device, install the copied package with `apt` and replace the package file name with the one you copied:
 
 ```shell
-sudo apt install --no-install-recommends ./AvalancheForecastCA_0.1.0_rev1_arm64.deb
+sudo apt install --no-install-recommends ./AvalancheForecast_0.1.0_rev1_arm64.deb
 ```
 
 
@@ -524,19 +526,19 @@ Debian packages are produced with CPack and written to `dist/`. The package file
 Default example:
 
 ```text
-dist/AvalancheForecastCA_0.1.0_rev1_arm64.deb
+dist/AvalancheForecast_0.1.0_rev1_arm64.deb
 ```
 
 Package layout:
 
 | Path | Content |
 | --- | --- |
-| `/usr/bin/avalanche-forecast-ca` | Application executable. |
-| `/etc/avalanche-forecast-ca.conf` | System-default application settings (theme, location). |
-| `/usr/share/avalanche-forecast-ca/` | Runtime assets: fonts, images, audio. |
-| `/usr/share/APPLaunch/applications/avalanche-forecast-ca.desktop` | APPLaunch launcher entry. |
-| `/usr/share/APPLaunch/share/images/avalanche-forecast-ca*.png` | APPLaunch launcher icons/fallbacks. |
-| `/usr/share/doc/avalanche-forecast-ca/` | README and third-party asset license notes. |
+| `/usr/bin/avalanche-forecast` | Application executable. |
+| `/etc/avalanche-forecast.conf` | System-default application settings (theme, location). |
+| `/usr/share/avalanche-forecast/` | Runtime assets: fonts, images, audio. |
+| `/usr/share/APPLaunch/applications/avalanche-forecast.desktop` | APPLaunch launcher entry. |
+| `/usr/share/APPLaunch/share/images/avalanche-forecast*.png` | APPLaunch launcher icons/fallbacks. |
+| `/usr/share/doc/avalanche-forecast/` | README and third-party asset license notes. |
 
 Build and package:
 

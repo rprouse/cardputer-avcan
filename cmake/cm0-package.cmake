@@ -6,8 +6,8 @@
 
 include(GNUInstallDirs)
 
-set(APP_DISPLAY_NAME "AvalancheForecastCA" CACHE STRING "Application name used in the package filename")
-set(APP_LAUNCHER_NAME "Avalanche Forecast CA" CACHE STRING "Application name shown in the APPLaunch launcher")
+set(APP_DISPLAY_NAME "AvalancheForecast" CACHE STRING "Application name used in the package filename")
+set(APP_LAUNCHER_NAME "Avalanche Forecast" CACHE STRING "Application name shown in the APPLaunch launcher")
 set(APP_DEBIAN_REVISION "rev1" CACHE STRING "Debian package revision/vendor suffix")
 set(APP_DEBIAN_ARCHITECTURE "arm64" CACHE STRING "Debian package architecture")
 # czdev publish requires this email to belong to the publishing GitHub account.
@@ -25,7 +25,7 @@ install(TARGETS ${PROJECT_NAME}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/config/avalanche-forecast-ca.conf"
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/config/avalanche-forecast.conf"
     DESTINATION "/etc"
 )
 
@@ -44,7 +44,7 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/images/"
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/images/"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/APPLaunch/share/images"
     FILES_MATCHING
-    PATTERN "avalanche-forecast-ca*.png"
+    PATTERN "avalanche-forecast*.png"
 )
 
 install(FILES "${APP_GENERATED_DIR}/${PROJECT_NAME}.desktop"

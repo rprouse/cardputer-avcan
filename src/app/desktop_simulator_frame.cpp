@@ -126,7 +126,7 @@ bool DesktopSimulatorFrame::initialize_sdl() {
         return false;
     }
 
-    window_ = SDL_CreateWindow("Avalanche Forecast CA",
+    window_ = SDL_CreateWindow("Avalanche Forecast",
                                SDL_WINDOWPOS_CENTERED,
                                SDL_WINDOWPOS_CENTERED,
                                kWidth,

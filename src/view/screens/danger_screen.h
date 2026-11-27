@@ -11,7 +11,8 @@
 
 namespace screen {
 
-// Three days of danger ratings for the alpine, treeline and below-treeline bands.
+// Danger ratings: one row per elevation band and one column per day, as the forecast provides
+// (up to three of each).
 class DangerScreen : public BaseScreen {
 public:
     DangerScreen(viewmodel::BaseViewModel& view_model, app::AssetManager& assets);
@@ -30,9 +31,12 @@ private:
     lv_obj_t* status_label_{nullptr};
     lv_obj_t* grid_{nullptr};
     lv_obj_t* message_label_{nullptr};
-    std::array<lv_obj_t*, model::kForecastDays> day_labels_{};
-    std::array<lv_obj_t*, model::kBandCount> band_labels_{};
-    std::array<std::array<Cell, model::kForecastDays>, model::kBandCount> cells_{};
+    static constexpr std::size_t kMaxBands = 3;
+    static constexpr std::size_t kMaxDays = 3;
+
+    std::array<lv_obj_t*, kMaxDays> day_labels_{};
+    std::array<lv_obj_t*, kMaxBands> band_labels_{};
+    std::array<std::array<Cell, kMaxDays>, kMaxBands> cells_{};
 };
 
 } // namespace screen

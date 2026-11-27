@@ -20,12 +20,6 @@ enum class FetchState {
     Error,
 };
 
-// One page of text on the Details screen.
-struct DetailSection {
-    std::string title;
-    std::string text;
-};
-
 // The chosen location, its latest forecast, download state, and the selections on each page.
 class ForecastModel {
 public:
@@ -53,7 +47,7 @@ public:
     const Problem* selected_problem() const;
     void select_problem(int delta);
 
-    // Details page
+    // Details page: the forecast's sections plus an About section.
     std::vector<DetailSection> detail_sections() const;
     std::size_t detail_index() const;
     void select_detail(int delta);

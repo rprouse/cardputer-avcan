@@ -8,6 +8,7 @@
 #include "bindings.h"
 #include "theme.h"
 
+#include <algorithm>
 #include <ctime>
 #include <string>
 
@@ -22,10 +23,17 @@ constexpr int32_t kRowHeight = 23;
 constexpr int32_t kRowGap = 2;
 constexpr int32_t kBandLabelWidth = 60;
 constexpr int32_t kCellX = kPadX + kBandLabelWidth + 2;
-constexpr int32_t kCellWidth = 80;
 constexpr int32_t kCellGap = 2;
+constexpr int32_t kGridWidth = view::kScreenWidth - kCellX - kPadX;
 
-constexpr const char* kBandNames[model::kBandCount] = {"Alpine", "Treeline", "Below TL"};
+int32_t cell_width(std::size_t columns) {
+    const auto count = static_cast<int32_t>(columns == 0 ? 1 : columns);
+    return (kGridWidth - (count - 1) * kCellGap) / count;
+}
+
+int32_t cell_x(std::size_t column, std::size_t columns) {
+    return kCellX + static_cast<int32_t>(column) * (cell_width(columns) + kCellGap);
+}
 
 const lv_font_t* font_or(const lv_font_t* font, const lv_font_t* fallback) {
     return font ? font : fallback;
@@ -40,7 +48,7 @@ void set_hidden(lv_obj_t* obj, bool hidden) {
     }
 }
 
-std::string rating_text(const model::BandRating& rating) {
+std::string rating_text(const model::Rating& rating) {
     if (rating.danger != model::Danger::NoRating) {
         return model::danger_name(rating.danger);
     }
@@ -88,28 +96,27 @@ void DangerScreen::build_content(lv_obj_t* content) {
         lv_obj_set_style_text_font(label, header_font, 0);
         lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
         lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
-        lv_obj_set_size(label, kCellWidth, 15);
-        lv_obj_set_pos(label, kCellX + static_cast<int32_t>(day) * (kCellWidth + kCellGap), kHeaderY);
+        lv_obj_set_height(label, 15);
         day_labels_[day] = label;
     }
 
-    for (int band = 0; band < model::kBandCount; ++band) {
-        const int32_t y = kRowsTop + band * (kRowHeight + kRowGap);
+    for (std::size_t band = 0; band < kMaxBands; ++band) {
+        const int32_t y = kRowsTop + static_cast<int32_t>(band) * (kRowHeight + kRowGap);
         auto* band_label = lv_label_create(grid_);
         lv_obj_set_style_text_font(band_label, header_font, 0);
-        lv_label_set_text(band_label, kBandNames[band]);
-        lv_obj_set_width(band_label, kBandLabelWidth);
+        lv_label_set_long_mode(band_label, LV_LABEL_LONG_DOT);
+        lv_obj_set_size(band_label, kBandLabelWidth, 15);
         lv_obj_set_pos(band_label, kPadX, y + (kRowHeight - 15) / 2);
         band_labels_[band] = band_label;
 
-        for (std::size_t day = 0; day < model::kForecastDays; ++day) {
+        for (std::size_t day = 0; day < kMaxDays; ++day) {
             auto& cell = cells_[band][day];
             cell.box = lv_obj_create(grid_);
             lv_obj_remove_style_all(cell.box);
             lv_obj_clear_flag(cell.box, LV_OBJ_FLAG_SCROLLABLE);
             lv_obj_clear_flag(cell.box, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_set_size(cell.box, kCellWidth, kRowHeight);
-            lv_obj_set_pos(cell.box, kCellX + static_cast<int32_t>(day) * (kCellWidth + kCellGap), y);
+            lv_obj_set_y(cell.box, y);
+            lv_obj_set_height(cell.box, kRowHeight);
             lv_obj_set_style_radius(cell.box, 4, 0);
             lv_obj_set_style_bg_opa(cell.box, LV_OPA_COVER, 0);
             lv_obj_set_style_border_width(cell.box, 1, 0);
@@ -117,9 +124,7 @@ void DangerScreen::build_content(lv_obj_t* content) {
             cell.label = lv_label_create(cell.box);
             lv_obj_set_style_text_font(cell.label, cell_font, 0);
             lv_label_set_long_mode(cell.label, LV_LABEL_LONG_CLIP);
-            lv_obj_set_width(cell.label, kCellWidth - 4);
             lv_obj_set_style_text_align(cell.label, LV_TEXT_ALIGN_CENTER, 0);
-            lv_obj_center(cell.label);
         }
     }
 
@@ -198,29 +203,52 @@ void DangerScreen::render() {
 
     const bool clock_set = freshness != model::Freshness::Unknown;
     const long today = clock_set ? model::local_day_number(now) : 0;
-    for (std::size_t day = 0; day < model::kForecastDays; ++day) {
-        const auto& rating = forecast.days[day];
-        // Fade days that are already over so they aren't mistaken for today.
-        const bool past = clock_set && rating.date != 0 && model::local_day_number(rating.date) < today;
-        const lv_opa_t opa = past ? LV_OPA_40 : LV_OPA_COVER;
+    const std::size_t columns = std::min(forecast.days.size(), kMaxDays);
+    const std::size_t rows = std::min(forecast.band_labels.size(), kMaxBands);
+    const int32_t width = cell_width(columns);
 
-        lv_label_set_text(day_labels_[day], rating.label.empty() ? "-" : rating.label.c_str());
-        lv_obj_set_style_text_color(day_labels_[day], colors.primary, 0);
-        lv_obj_set_style_opa(day_labels_[day], opa, 0);
-
-        for (int band = 0; band < model::kBandCount; ++band) {
-            const auto& band_rating = rating.bands[band];
-            auto& cell = cells_[band][day];
-            lv_obj_set_style_bg_color(cell.box, lv_color_hex(model::danger_color(band_rating.danger)), 0);
-            lv_obj_set_style_border_color(cell.box, colors.border, 0);
-            lv_obj_set_style_opa(cell.box, opa, 0);
-            lv_label_set_text(cell.label, rating_text(band_rating).c_str());
-            lv_obj_set_style_text_color(cell.label, lv_color_hex(model::danger_text_color(band_rating.danger)), 0);
+    for (std::size_t band = 0; band < kMaxBands; ++band) {
+        set_hidden(band_labels_[band], band >= rows);
+        if (band < rows) {
+            lv_label_set_text(band_labels_[band], forecast.band_labels[band].c_str());
+            lv_obj_set_style_text_color(band_labels_[band], colors.text, 0);
         }
     }
 
-    for (auto* label : band_labels_) {
-        lv_obj_set_style_text_color(label, colors.text, 0);
+    for (std::size_t day = 0; day < kMaxDays; ++day) {
+        const bool shown = day < columns;
+        set_hidden(day_labels_[day], !shown);
+        for (std::size_t band = 0; band < kMaxBands; ++band) {
+            set_hidden(cells_[band][day].box, !shown || band >= rows);
+        }
+        if (!shown) {
+            continue;
+        }
+
+        const auto& column = forecast.days[day];
+        // Fade days that are already over so they aren't mistaken for today.
+        const bool past = clock_set && column.date != 0 && model::local_day_number(column.date) < today;
+        const lv_opa_t opa = past ? LV_OPA_40 : LV_OPA_COVER;
+
+        lv_label_set_text(day_labels_[day], column.label.empty() ? "-" : column.label.c_str());
+        lv_obj_set_style_text_color(day_labels_[day], colors.primary, 0);
+        lv_obj_set_style_opa(day_labels_[day], opa, 0);
+        lv_obj_set_width(day_labels_[day], width);
+        lv_obj_set_pos(day_labels_[day], cell_x(day, columns), kHeaderY);
+
+        for (std::size_t band = 0; band < rows; ++band) {
+            const model::Rating rating = band < column.ratings.size() ? column.ratings[band] : model::Rating{};
+            auto& cell = cells_[band][day];
+            lv_obj_set_x(cell.box, cell_x(day, columns));
+            lv_obj_set_width(cell.box, width);
+            lv_obj_set_width(cell.label, width - 4);
+            lv_obj_center(cell.label);
+            lv_obj_set_style_bg_color(cell.box, lv_color_hex(model::danger_color(rating.danger)), 0);
+            lv_obj_set_style_border_color(cell.box, colors.border, 0);
+            lv_obj_set_style_opa(cell.box, opa, 0);
+            lv_label_set_text(cell.label, rating_text(rating).c_str());
+            lv_obj_set_style_text_color(cell.label, lv_color_hex(model::danger_text_color(rating.danger)), 0);
+        }
     }
 }
 

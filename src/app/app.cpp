@@ -47,7 +47,7 @@
 #endif
 
 #ifndef APP_CONFIG_FILE
-#define APP_CONFIG_FILE "avalanche-forecast-ca.conf"
+#define APP_CONFIG_FILE "avalanche-forecast.conf"
 #endif
 
 namespace app {
@@ -75,13 +75,13 @@ std::string writable_config_path() {
     if (const char* xdg_config_home = std::getenv("XDG_CONFIG_HOME")) {
         const std::filesystem::path root(xdg_config_home);
         if (!root.empty() && root.is_absolute()) {
-            return (root / "avalanche-forecast-ca" / "avalanche-forecast-ca.conf").string();
+            return (root / "avalanche-forecast" / "avalanche-forecast.conf").string();
         }
     }
     if (const char* home = std::getenv("HOME")) {
         const std::filesystem::path root(home);
         if (!root.empty() && root.is_absolute()) {
-            return (root / ".config" / "avalanche-forecast-ca" / "avalanche-forecast-ca.conf").string();
+            return (root / ".config" / "avalanche-forecast" / "avalanche-forecast.conf").string();
         }
     }
     return APP_CONFIG_FILE;

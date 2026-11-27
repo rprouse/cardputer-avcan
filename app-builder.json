@@ -1,28 +1,28 @@
 {
-  "app_name": "Avalanche Forecast CA",
-  "package_name": "avalanche-forecast-ca",
+  "app_name": "Avalanche Forecast",
+  "package_name": "avalanche-forecast",
   "version": "0.1.0",
   "description": "Avalanche Canada forecast for CardputerZero",
   "store": {
     "summary": "The Avalanche Canada forecast for your area: danger ratings, problems and advice.",
-    "description": "Avalanche Forecast CA downloads the daily Avalanche Canada forecast for a location you choose and shows it on the CardputerZero. See three days of danger ratings for the alpine, treeline and below-treeline bands, each avalanche problem with an aspect and elevation rose, likelihood and size, and the highlights, travel advice, summaries and confidence. Pick from more than 40 places across BC, Alberta, Yukon, Quebec and Newfoundland; your choice is saved. The last forecast is kept for offline use and flagged when it is out of date. Forecasts cover Canada only.",
+    "description": "Avalanche Forecast downloads the daily Avalanche Canada forecast for a location you choose and shows it on the CardputerZero. See three days of danger ratings for the alpine, treeline and below-treeline bands, each avalanche problem with an aspect and elevation rose, likelihood and size, and the highlights, travel advice, summaries and confidence. Pick from more than 40 places across BC, Alberta, Yukon, Quebec and Newfoundland; your choice is saved. The last forecast is kept for offline use and flagged when it is out of date. Forecasts cover Canada only.",
     "categories": [
       "Utilities"
     ],
     "screenshots": [
-      "screenshot/avalanche-forecast-ca-light.png",
-      "screenshot/avalanche-forecast-ca-problems.png",
-      "screenshot/avalanche-forecast-ca-dark.png",
-      "screenshot/avalanche-forecast-ca-location.png"
+      "screenshot/avalanche-forecast-light.png",
+      "screenshot/avalanche-forecast-problems.png",
+      "screenshot/avalanche-forecast-dark.png",
+      "screenshot/avalanche-forecast-location.png"
     ],
-    "icon": "assets/images/avalanche-forecast-ca.png",
+    "icon": "assets/images/avalanche-forecast.png",
     "license": "MIT",
     "source_repo": "https://github.com/rprouse/cardputer-avcan",
     "author": {
       "github": "rprouse",
       "display_name": "Rob Prouse"
     },
-    "share_code": "AVCA",
+    "share_code": "AVIF",
     "permissions": {
       "camera": false,
       "microphone": false,

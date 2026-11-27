@@ -9,7 +9,7 @@
 namespace model {
 
 const char* BaseModel::app_title() const {
-    return "Avalanche Forecast CA";
+    return "Avalanche Forecast";
 }
 
 bool BaseModel::dark_mode() const {

@@ -1,5 +1,5 @@
 {
-  "name": "avalanche-forecast-ca-simulator-on-windows",
+  "name": "avalanche-forecast-simulator-on-windows",
   "version": "1.0.0",
   "dependencies": [
     "fmt",

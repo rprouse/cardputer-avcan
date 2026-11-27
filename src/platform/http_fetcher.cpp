@@ -25,7 +25,7 @@
 namespace platform {
 namespace {
 
-constexpr const char* kUserAgent = "avalanche-forecast-ca/0.1 (CardputerZero)";
+constexpr const char* kUserAgent = "avalanche-forecast/0.1 (CardputerZero)";
 
 #if defined(_WIN32)
 
@@ -257,7 +257,7 @@ HttpFetcher::~HttpFetcher() {
     }
 }
 
-uint32_t HttpFetcher::request(const std::string& url) {
+uint32_t HttpFetcher::request(std::vector<std::string> urls) {
     uint32_t id = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -265,7 +265,7 @@ uint32_t HttpFetcher::request(const std::string& url) {
         if (next_id_ == 0) {
             next_id_ = 1;
         }
-        queued_url_ = url;
+        queued_urls_ = std::move(urls);
         queued_id_ = id;
     }
     wake_.notify_all();
@@ -290,7 +290,7 @@ bool HttpFetcher::take_result(HttpResult& result) {
 
 void HttpFetcher::run() {
     for (;;) {
-        std::string url;
+        std::vector<std::string> urls;
         uint32_t id = 0;
         {
             std::unique_lock<std::mutex> lock(mutex_);
@@ -298,13 +298,21 @@ void HttpFetcher::run() {
             if (stop_requested_) {
                 return;
             }
-            url = std::move(queued_url_);
+            urls = std::move(queued_urls_);
             id = queued_id_;
             queued_id_ = 0;
             in_flight_ = true;
         }
 
-        HttpResult result = http_get(url, &cancel_);
+        HttpResult result;
+        result.error = "Nothing to download";
+        for (const auto& url : urls) {
+            result = http_get(url, &cancel_);
+            result.url = url;
+            if (result.status != 404 || cancel_) {
+                break;
+            }
+        }
         result.request_id = id;
 
         std::lock_guard<std::mutex> lock(mutex_);

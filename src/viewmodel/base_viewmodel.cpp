@@ -6,6 +6,8 @@
 
 #include "base_viewmodel.h"
 
+#include "forecast_provider.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -235,13 +237,7 @@ void BaseViewModel::request_fetch() {
         return;
     }
     const auto& location = forecast_model_.location();
-    char url[160];
-    std::snprintf(url,
-                  sizeof url,
-                  "https://api.avalanche.ca/forecasts/en/products/point?lat=%.4f&long=%.4f",
-                  location.latitude,
-                  location.longitude);
-    pending_request_ = fetcher_.request(url);
+    pending_request_ = fetcher_.request(model::provider_for(location).urls(location, std::time(nullptr)));
     pending_location_ = location;
     fetch_due_ = false;
     forecast_model_.set_loading();
@@ -278,7 +274,8 @@ void BaseViewModel::apply_result(platform::HttpResult& result) {
     if (result.ok) {
         model::Forecast forecast;
         std::string error;
-        if (model::parse_forecast(result.body, forecast, error)) {
+        const auto& location = forecast_model_.location();
+        if (model::provider_for(location).parse(result.body, location, forecast, error)) {
             const std::time_t now = std::time(nullptr);
             forecast_model_.apply_forecast(std::move(forecast), now, false);
             save_cache(result.body, now);
@@ -300,7 +297,8 @@ void BaseViewModel::apply_result(platform::HttpResult& result) {
 }
 
 std::string BaseViewModel::cache_key() const {
-    return format_coordinates(forecast_model_.location());
+    const auto& location = forecast_model_.location();
+    return std::string(model::provider_for(location).id()) + ":" + format_coordinates(location);
 }
 
 void BaseViewModel::load_cache() {
@@ -311,7 +309,7 @@ void BaseViewModel::load_cache() {
     if (!platform::read_text_file(cache_path_, content)) {
         return;
     }
-    // First line: "<lat>,<lon> <fetched epoch>", then the API response.
+    // First line: "<provider>:<location key> <fetched epoch>", then the API response.
     const auto newline = content.find('\n');
     if (newline == std::string::npos) {
         return;
@@ -325,7 +323,8 @@ void BaseViewModel::load_cache() {
 
     model::Forecast forecast;
     std::string error;
-    if (model::parse_forecast(content.substr(newline + 1), forecast, error)) {
+    const auto& location = forecast_model_.location();
+    if (model::provider_for(location).parse(content.substr(newline + 1), location, forecast, error)) {
         forecast_model_.apply_forecast(std::move(forecast), fetched_at, true);
     }
 }

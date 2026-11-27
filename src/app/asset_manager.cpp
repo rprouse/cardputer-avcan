@@ -16,7 +16,7 @@
 #include <utility>
 
 #ifndef APP_NAME
-#define APP_NAME "avalanche-forecast-ca"
+#define APP_NAME "avalanche-forecast"
 #endif
 
 #ifndef APP_CMAKE_ASSETS_ROOT
