@@ -9,7 +9,7 @@
 namespace model {
 
 // Avalanche Canada point forecasts:
-//   GET https://api.avalanche.ca/forecasts/en/products/point?lat=..&long=..
+//   GET https://api.avalanche.ca/forecasts/{en|fr}/products/point?lat=..&long=..
 // Returns the forecast for the region containing the point (Avalanche Canada, Parks Canada,
 // Kananaskis Country and Avalanche Quebec regions).
 class AvalancheCanadaProvider final : public ForecastProvider {

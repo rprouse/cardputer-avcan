@@ -17,6 +17,8 @@
 #include "theme.h"
 #include "toast.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
@@ -107,9 +109,15 @@ void persist_settings_observer(lv_observer_t* observer, lv_subject_t*) {
     const auto& forecast = view_model.forecast();
     if (forecast.has_location()) {
         config.has_location = true;
-        config.location_name = forecast.location().name;
-        config.latitude = forecast.location().latitude;
-        config.longitude = forecast.location().longitude;
+        const auto& location = forecast.location();
+        config.location_name = location.name;
+        config.country = location.country;
+        config.provider = location.provider;
+        config.service = location.service;
+        config.region = location.region;
+        config.latitude = location.latitude;
+        config.longitude = location.longitude;
+        config.language = location.language;
     }
     std::string error;
     if (save_application_config(persistence->config_path, config, error)) {
@@ -120,6 +128,33 @@ void persist_settings_observer(lv_observer_t* observer, lv_subject_t*) {
     } else {
         LOG_WARN("failed to save config {}: {}", persistence->config_path, error);
     }
+}
+
+// The saved location, with its languages taken from the location table (a custom Canadian point
+// gets Avalanche Canada's English and French).
+model::Location location_from_config(const ApplicationConfig& config) {
+    model::Location location;
+    location.name = config.location_name;
+    location.country = config.country;
+    location.provider = config.provider;
+    location.service = config.service;
+    location.region = config.region;
+    location.latitude = config.latitude;
+    location.longitude = config.longitude;
+    if (const auto* known = model::find_known(location)) {
+        location.languages = known->languages;
+    }
+    else if (location.provider == "avcan") {
+        location.languages = {"en", "fr"};
+    }
+    else {
+        location.languages = {config.language.empty() ? "en" : config.language};
+    }
+    const auto& languages = location.languages;
+    location.language = std::find(languages.begin(), languages.end(), config.language) != languages.end()
+                            ? config.language
+                            : languages.front();
+    return location;
 }
 
 // The last downloaded forecast lives next to the writable config file.
@@ -191,6 +226,33 @@ private:
 
         const auto page = view_model_.current_page();
         const bool has_location = view_model_.forecast().has_location();
+        if (!long_pressed && page == model::AppPage::Location) {
+            // Letters jump through the list, so here only the real arrow keys (Fn+Z/X/C/F) move.
+            if (key < 128 && std::isalpha(static_cast<int>(key))) {
+                view_model_.location_jump(static_cast<char>(key));
+                return true;
+            }
+            switch (key) {
+                case LV_KEY_UP:
+                    view_model_.location_move(-1);
+                    return true;
+                case LV_KEY_DOWN:
+                    view_model_.location_move(1);
+                    return true;
+                case LV_KEY_LEFT:
+                    view_model_.location_move(-6); // page up
+                    return true;
+                case LV_KEY_RIGHT:
+                    view_model_.location_move(6);
+                    return true;
+                case LV_KEY_ENTER:
+                    view_model_.location_enter();
+                    return true;
+                default:
+                    break;
+            }
+        }
+
         if (!long_pressed) {
             // Arrow keys are Fn+Z/X/C/F on the CardputerZero; plain Z/X/C/F work too (no text entry here).
             int horizontal = 0;
@@ -225,9 +287,6 @@ private:
                     view_model_.toggle_dark_mode();
                     return true;
                 case LV_KEY_ENTER:
-                    if (page == model::AppPage::Location) {
-                        view_model_.choose_location_at_cursor();
-                    }
                     return true;
                 default:
                     break;
@@ -240,10 +299,6 @@ private:
                         break;
                     case model::AppPage::Details:
                         horizontal != 0 ? view_model_.select_detail(horizontal) : view_model_.scroll(vertical);
-                        break;
-                    case model::AppPage::Location:
-                        // LEFT / RIGHT page through the list.
-                        view_model_.move_location_cursor(vertical != 0 ? vertical : horizontal * 6);
                         break;
                     case model::AppPage::Danger:
                     default:
@@ -265,6 +320,11 @@ private:
         }
         else {
             exit_key_pressed_ = key;
+            // On the location page ESC first steps back (language -> region -> country).
+            if (page == model::AppPage::Location && view_model_.location_back()) {
+                exit_armed_ = false;
+                return true;
+            }
             // ESC goes back to the danger page; there (or before a location is chosen), holding it exits.
             exit_armed_ = page == model::AppPage::Danger || !has_location;
             if (exit_armed_) {
@@ -374,7 +434,7 @@ int Application::run() {
     if (load_application_config(loaded_config_path, config, config_error)) {
         view_model.set_dark_mode(config.dark_mode);
         if (config.has_location) {
-            view_model.set_initial_location({config.location_name, config.latitude, config.longitude});
+            view_model.set_initial_location(location_from_config(config));
         }
         LOG_INFO("loaded config: {} (dark_mode={}, location={})",
                  loaded_config_path,

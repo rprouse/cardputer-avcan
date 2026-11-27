@@ -33,7 +33,7 @@ public:
                        std::string& error) const = 0;
 };
 
-// The provider for a location.
-const ForecastProvider& provider_for(const Location& location);
+// The provider for a location, or nullptr when its provider isn't available yet.
+const ForecastProvider* provider_for(const Location& location);
 
 } // namespace model

@@ -5,6 +5,7 @@
 #include "forecast_model.h"
 
 #include <algorithm>
+#include <cctype>
 #include <utility>
 
 namespace model {
@@ -28,7 +29,7 @@ std::size_t step(std::size_t index, int delta, std::size_t count, bool wrap) {
 } // namespace
 
 ForecastModel::ForecastModel() {
-    rebuild_choices();
+    open_picker();
 }
 
 bool ForecastModel::has_location() const {
@@ -40,7 +41,9 @@ const Location& ForecastModel::location() const {
 }
 
 bool ForecastModel::set_location(const Location& location) {
-    const bool changed = !has_location_ || !same_location(location_, location);
+    // A different language is a different forecast too.
+    const bool changed =
+        !has_location_ || !same_location(location_, location) || location_.language != location.language;
     location_ = location;
     has_location_ = true;
     if (changed) {
@@ -52,8 +55,7 @@ bool ForecastModel::set_location(const Location& location) {
         problem_index_ = 0;
         detail_index_ = 0;
     }
-    rebuild_choices();
-    reset_location_cursor();
+    open_picker();
     return changed;
 }
 
@@ -151,50 +153,149 @@ void ForecastModel::select_detail(int delta) {
     detail_index_ = step(detail_index_, delta, detail_sections().size(), true);
 }
 
-const std::vector<Location>& ForecastModel::location_choices() const {
-    return choices_;
+void ForecastModel::open_picker() {
+    show_countries();
 }
 
-std::size_t ForecastModel::location_cursor() const {
-    return location_cursor_;
+ForecastModel::PickerStage ForecastModel::picker_stage() const {
+    return picker_stage_;
 }
 
-void ForecastModel::move_location_cursor(int delta) {
-    location_cursor_ = step(location_cursor_, delta, choices_.size(), false);
+const std::string& ForecastModel::picker_country() const {
+    return picker_country_;
 }
 
-void ForecastModel::reset_location_cursor() {
-    location_cursor_ = 0;
-    if (!has_location_) {
-        return;
-    }
-    for (std::size_t i = 0; i < choices_.size(); ++i) {
-        if (same_location(choices_[i], location_)) {
-            location_cursor_ = i;
+const std::vector<ForecastModel::PickerRow>& ForecastModel::picker_rows() const {
+    return picker_rows_;
+}
+
+std::size_t ForecastModel::picker_cursor() const {
+    return picker_cursor_;
+}
+
+void ForecastModel::picker_move(int delta) {
+    picker_cursor_ = step(picker_cursor_, delta, picker_rows_.size(), false);
+}
+
+void ForecastModel::picker_jump(char letter) {
+    const auto lower = [](char c) {
+        return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    };
+    const std::size_t count = picker_rows_.size();
+    for (std::size_t offset = 1; offset <= count; ++offset) {
+        const std::size_t index = (picker_cursor_ + offset) % count;
+        const auto& text = picker_rows_[index].text;
+        if (!text.empty() && lower(text.front()) == lower(letter)) {
+            picker_cursor_ = index;
             return;
         }
     }
 }
 
-const Location* ForecastModel::location_at_cursor() const {
-    return location_cursor_ < choices_.size() ? &choices_[location_cursor_] : nullptr;
-}
-
-bool ForecastModel::cursor_is_current() const {
-    const auto* location = location_at_cursor();
-    return has_location_ && location && same_location(*location, location_);
-}
-
-void ForecastModel::rebuild_choices() {
-    choices_ = known_locations();
-    if (!has_location_) {
-        return;
+bool ForecastModel::picker_enter() {
+    if (picker_cursor_ >= picker_rows_.size()) {
+        return false;
     }
-    const bool known = std::any_of(choices_.begin(), choices_.end(), [this](const Location& location) {
-        return same_location(location, location_);
-    });
-    if (!known) {
-        choices_.insert(choices_.begin(), location_);
+    switch (picker_stage_) {
+        case PickerStage::Country:
+            show_regions(known_countries()[picker_cursor_].code);
+            return false;
+        case PickerStage::Region:
+            picked_ = picker_regions_[picker_cursor_];
+            // Keep the saved language when re-picking the current region.
+            if (has_location_ && same_location(picked_, location_) &&
+                std::find(picked_.languages.begin(), picked_.languages.end(), location_.language) !=
+                    picked_.languages.end()) {
+                picked_.language = location_.language;
+            }
+            if (picked_.languages.size() > 1) {
+                show_languages();
+                return false;
+            }
+            return true;
+        case PickerStage::Language:
+            picked_.language = picked_.languages[picker_cursor_];
+            return true;
+    }
+    return false;
+}
+
+bool ForecastModel::picker_back() {
+    switch (picker_stage_) {
+        case PickerStage::Language:
+            show_regions(picker_country_);
+            for (std::size_t i = 0; i < picker_regions_.size(); ++i) {
+                if (same_location(picker_regions_[i], picked_)) {
+                    picker_cursor_ = i;
+                }
+            }
+            return true;
+        case PickerStage::Region: {
+            const std::string country = picker_country_;
+            show_countries();
+            const auto& countries = known_countries();
+            for (std::size_t i = 0; i < countries.size(); ++i) {
+                if (countries[i].code == country) {
+                    picker_cursor_ = i;
+                }
+            }
+            return true;
+        }
+        case PickerStage::Country:
+        default:
+            return false;
+    }
+}
+
+const Location& ForecastModel::picked() const {
+    return picked_;
+}
+
+void ForecastModel::show_countries() {
+    picker_stage_ = PickerStage::Country;
+    picker_country_.clear();
+    picker_rows_.clear();
+    picker_cursor_ = 0;
+    const auto& countries = known_countries();
+    for (std::size_t i = 0; i < countries.size(); ++i) {
+        const bool current = has_location_ && countries[i].code == location_.country;
+        picker_rows_.push_back({countries[i].name, current});
+        if (current) {
+            picker_cursor_ = i;
+        }
+    }
+}
+
+void ForecastModel::show_regions(const std::string& country) {
+    picker_stage_ = PickerStage::Region;
+    picker_country_ = country;
+    picker_regions_ = locations_in(country);
+    // A custom point from the config file is not in the table: list it first.
+    if (has_location_ && location_.country == country && !find_known(location_)) {
+        picker_regions_.insert(picker_regions_.begin(), location_);
+    }
+    picker_rows_.clear();
+    picker_cursor_ = 0;
+    for (std::size_t i = 0; i < picker_regions_.size(); ++i) {
+        const bool current = has_location_ && same_location(picker_regions_[i], location_);
+        picker_rows_.push_back({picker_regions_[i].name, current});
+        if (current) {
+            picker_cursor_ = i;
+        }
+    }
+}
+
+void ForecastModel::show_languages() {
+    picker_stage_ = PickerStage::Language;
+    picker_rows_.clear();
+    picker_cursor_ = 0;
+    const bool same_place = has_location_ && same_location(picked_, location_);
+    for (std::size_t i = 0; i < picked_.languages.size(); ++i) {
+        const auto& code = picked_.languages[i];
+        picker_rows_.push_back({language_name(code), same_place && code == location_.language});
+        if (code == picked_.language) {
+            picker_cursor_ = i;
+        }
     }
 }
 

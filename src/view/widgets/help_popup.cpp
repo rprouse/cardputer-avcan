@@ -45,11 +45,12 @@ constexpr std::array<HelpRow, 5> kDetailRows = {{
     {"ESC", "Back to danger"},
 }};
 
-constexpr std::array<HelpRow, 4> kLocationRows = {{
-    {"UP / DOWN", "Move"},
-    {"LEFT / RIGHT", "Page up / down"},
-    {"OK", "Use this location"},
-    {"ESC", "Back without changing"},
+constexpr std::array<HelpRow, 5> kLocationRows = {{
+    {"FN+UP / DOWN", "Move"},
+    {"FN+LEFT / RIGHT", "Page up / down"},
+    {"A-Z", "Jump to a letter"},
+    {"OK", "Country > region > language"},
+    {"ESC", "Back a step (or cancel)"},
 }};
 
 struct HelpPage {

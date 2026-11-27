@@ -134,6 +134,21 @@ bool load_application_config(const std::string& path,
         else if (section == "location" && key == "name") {
             config.location_name = trim(value);
         }
+        else if (section == "location" && key == "country") {
+            config.country = trim(value);
+        }
+        else if (section == "location" && key == "provider") {
+            config.provider = trim(value);
+        }
+        else if (section == "location" && key == "service") {
+            config.service = trim(value);
+        }
+        else if (section == "location" && key == "region") {
+            config.region = trim(value);
+        }
+        else if (section == "location" && key == "language") {
+            config.language = trim(value);
+        }
         else if (section == "location" && key == "latitude") {
             has_latitude = parse_double(value, config.latitude);
         }
@@ -142,10 +157,26 @@ bool load_application_config(const std::string& path,
         }
     }
 
-    config.has_location = has_latitude && has_longitude && config.latitude >= -90 && config.latitude <= 90 &&
-                          config.longitude >= -180 && config.longitude <= 180;
-    if (config.has_location && config.location_name.empty()) {
-        config.location_name = format_coordinate(config.latitude) + ", " + format_coordinate(config.longitude);
+    if (config.provider.empty()) {
+        // Older files: an Avalanche Canada point.
+        config.provider = "avcan";
+        if (config.country.empty()) {
+            config.country = "CA";
+        }
+    }
+    if (config.provider == "avcan") {
+        config.has_location = has_latitude && has_longitude && config.latitude >= -90 && config.latitude <= 90 &&
+                              config.longitude >= -180 && config.longitude <= 180;
+        if (config.has_location && config.location_name.empty()) {
+            config.location_name =
+                format_coordinate(config.latitude) + ", " + format_coordinate(config.longitude);
+        }
+    }
+    else {
+        config.has_location = !config.region.empty() && !config.service.empty() && !config.country.empty();
+        if (config.has_location && config.location_name.empty()) {
+            config.location_name = config.region;
+        }
     }
     return true;
 }
@@ -169,9 +200,15 @@ bool save_application_config(const std::string& path,
     std::vector<Entry> entries;
     entries.push_back({"application", "dark_mode", config.dark_mode ? "yes" : "no"});
     if (config.has_location) {
+        // Every key is written, so nothing from a previous location is left behind.
         entries.push_back({"location", "name", config.location_name});
+        entries.push_back({"location", "country", config.country});
+        entries.push_back({"location", "provider", config.provider});
+        entries.push_back({"location", "service", config.service});
+        entries.push_back({"location", "region", config.region});
         entries.push_back({"location", "latitude", format_coordinate(config.latitude)});
         entries.push_back({"location", "longitude", format_coordinate(config.longitude)});
+        entries.push_back({"location", "language", config.language});
     }
 
     std::vector<std::string> lines;

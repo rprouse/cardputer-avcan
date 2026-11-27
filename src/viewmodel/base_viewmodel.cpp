@@ -28,10 +28,13 @@ int page_to_int(model::AppPage page) {
     return static_cast<int>(page);
 }
 
-std::string format_coordinates(const model::Location& location) {
-    char buffer[48];
-    std::snprintf(buffer, sizeof buffer, "%.4f,%.4f", location.latitude, location.longitude);
-    return buffer;
+// Identifies a forecast in the cache: provider, place and language.
+std::string location_key(const model::Location& location) {
+    char coordinates[48];
+    std::snprintf(coordinates, sizeof coordinates, "%.4f,%.4f", location.latitude, location.longitude);
+    const std::string place =
+        location.region.empty() ? std::string(coordinates) : location.service + "/" + location.region;
+    return location.provider + ":" + place + ":" + location.language;
 }
 
 } // namespace
@@ -105,7 +108,7 @@ model::AppPage BaseViewModel::current_page() const {
 
 void BaseViewModel::show_page(model::AppPage page) {
     if (page == model::AppPage::Location) {
-        forecast_model_.reset_location_cursor();
+        forecast_model_.open_picker();
     }
     model_.set_current_page(page);
     publish_page();
@@ -121,7 +124,7 @@ void BaseViewModel::request_quit() {
 
 void BaseViewModel::set_initial_location(const model::Location& location) {
     forecast_model_.set_location(location);
-    title_subject_.set(location.name.c_str());
+    title_subject_.set(model::display_name(location).c_str());
 }
 
 void BaseViewModel::start(const std::string& cache_path) {
@@ -198,19 +201,24 @@ int BaseViewModel::scroll_delta() const {
     return scroll_delta_;
 }
 
-void BaseViewModel::move_location_cursor(int delta) {
-    forecast_model_.move_location_cursor(delta);
+void BaseViewModel::location_move(int delta) {
+    forecast_model_.picker_move(delta);
     publish_forecast();
 }
 
-void BaseViewModel::choose_location_at_cursor() {
-    const auto* chosen = forecast_model_.location_at_cursor();
-    if (!chosen) {
+void BaseViewModel::location_jump(char letter) {
+    forecast_model_.picker_jump(letter);
+    publish_forecast();
+}
+
+void BaseViewModel::location_enter() {
+    if (!forecast_model_.picker_enter()) {
+        publish_forecast(); // moved on to the next stage
         return;
     }
-    const model::Location location = *chosen;
+    const model::Location location = forecast_model_.picked();
     const bool changed = forecast_model_.set_location(location);
-    title_subject_.set(location.name.c_str());
+    title_subject_.set(model::display_name(location).c_str());
     if (changed) {
         location_revision_subject_.set(location_revision_subject_.value() + 1);
         load_cache();
@@ -218,6 +226,14 @@ void BaseViewModel::choose_location_at_cursor() {
     }
     show_page(model::AppPage::Danger);
     publish_forecast();
+}
+
+bool BaseViewModel::location_back() {
+    const bool handled = forecast_model_.picker_back();
+    if (handled) {
+        publish_forecast();
+    }
+    return handled;
 }
 
 void BaseViewModel::publish_page() {
@@ -237,7 +253,15 @@ void BaseViewModel::request_fetch() {
         return;
     }
     const auto& location = forecast_model_.location();
-    pending_request_ = fetcher_.request(model::provider_for(location).urls(location, std::time(nullptr)));
+    const auto* provider = model::provider_for(location);
+    if (!provider) {
+        forecast_model_.apply_error("Forecasts for " + model::country_name(location.country) +
+                                    " are not supported yet.");
+        fetch_due_ = false;
+        publish_forecast();
+        return;
+    }
+    pending_request_ = fetcher_.request(provider->urls(location, std::time(nullptr)));
     pending_location_ = location;
     fetch_due_ = false;
     forecast_model_.set_loading();
@@ -275,7 +299,8 @@ void BaseViewModel::apply_result(platform::HttpResult& result) {
         model::Forecast forecast;
         std::string error;
         const auto& location = forecast_model_.location();
-        if (model::provider_for(location).parse(result.body, location, forecast, error)) {
+        const auto* provider = model::provider_for(location);
+        if (provider && provider->parse(result.body, location, forecast, error)) {
             const std::time_t now = std::time(nullptr);
             forecast_model_.apply_forecast(std::move(forecast), now, false);
             save_cache(result.body, now);
@@ -297,8 +322,7 @@ void BaseViewModel::apply_result(platform::HttpResult& result) {
 }
 
 std::string BaseViewModel::cache_key() const {
-    const auto& location = forecast_model_.location();
-    return std::string(model::provider_for(location).id()) + ":" + format_coordinates(location);
+    return location_key(forecast_model_.location());
 }
 
 void BaseViewModel::load_cache() {
@@ -309,7 +333,7 @@ void BaseViewModel::load_cache() {
     if (!platform::read_text_file(cache_path_, content)) {
         return;
     }
-    // First line: "<provider>:<location key> <fetched epoch>", then the API response.
+    // First line: "<provider>:<place>:<language> <fetched epoch>", then the API response.
     const auto newline = content.find('\n');
     if (newline == std::string::npos) {
         return;
@@ -324,7 +348,8 @@ void BaseViewModel::load_cache() {
     model::Forecast forecast;
     std::string error;
     const auto& location = forecast_model_.location();
-    if (model::provider_for(location).parse(content.substr(newline + 1), location, forecast, error)) {
+    const auto* provider = model::provider_for(location);
+    if (provider && provider->parse(content.substr(newline + 1), location, forecast, error)) {
         forecast_model_.apply_forecast(std::move(forecast), fetched_at, true);
     }
 }

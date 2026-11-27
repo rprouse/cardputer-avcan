@@ -225,14 +225,15 @@ std::vector<std::string> AvalancheCanadaProvider::urls(const Location& location,
     char url[160];
     std::snprintf(url,
                   sizeof url,
-                  "https://api.avalanche.ca/forecasts/en/products/point?lat=%.4f&long=%.4f",
+                  "https://api.avalanche.ca/forecasts/%s/products/point?lat=%.4f&long=%.4f",
+                  location.language == "fr" ? "fr" : "en",
                   location.latitude,
                   location.longitude);
     return {url};
 }
 
 bool AvalancheCanadaProvider::parse(const std::string& body,
-                                    const Location&,
+                                    const Location& location,
                                     Forecast& out,
                                     std::string& error) const {
     json doc = json::parse(body, nullptr, false);
@@ -249,7 +250,7 @@ bool AvalancheCanadaProvider::parse(const std::string& body,
     }
 
     Forecast result;
-    result.language = "en";
+    result.language = location.language == "fr" ? "fr" : "en";
     result.source = "Avalanche Canada (avalanche.ca)";
     result.title = string_at(*report, {"title"});
     result.owner = string_at(doc, {"owner", "display"});

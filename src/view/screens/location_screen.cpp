@@ -9,6 +9,7 @@
 #include "theme.h"
 
 #include <algorithm>
+#include <string>
 
 namespace screen {
 namespace {
@@ -80,42 +81,53 @@ void LocationScreen::build_content(lv_obj_t* content) {
 void LocationScreen::render() {
     const auto& fm = view_model().forecast();
     const auto colors = view::palette(view_model().is_dark_mode());
-    const auto& choices = fm.location_choices();
-    const std::size_t cursor = fm.location_cursor();
+    const auto& rows = fm.picker_rows();
+    const std::size_t cursor = fm.picker_cursor();
 
-    lv_label_set_text(title_label_, fm.has_location() ? "Forecast location" : "Choose your forecast location");
+    std::string title;
+    switch (fm.picker_stage()) {
+        case model::ForecastModel::PickerStage::Country:
+            title = fm.has_location() ? "Country" : "Choose your country";
+            break;
+        case model::ForecastModel::PickerStage::Region:
+            title = model::country_name(fm.picker_country());
+            break;
+        case model::ForecastModel::PickerStage::Language:
+            title = "Language: " + fm.picked().name;
+            break;
+    }
+    lv_label_set_text(title_label_, title.c_str());
     lv_obj_set_style_text_color(title_label_, colors.primary, 0);
     lv_label_set_text_fmt(position_label_,
                           "%u / %u",
                           static_cast<unsigned>(cursor + 1),
-                          static_cast<unsigned>(choices.size()));
+                          static_cast<unsigned>(rows.size()));
     lv_obj_set_style_text_color(position_label_, colors.muted, 0);
     lv_obj_align(position_label_, LV_ALIGN_TOP_RIGHT, -kPadX, kTitleY + 2);
 
     // Keep the cursor roughly centred while scrolling.
     std::size_t top = cursor > kVisibleRows / 2 ? cursor - kVisibleRows / 2 : 0;
-    top = choices.size() > kVisibleRows ? std::min(top, choices.size() - kVisibleRows) : 0;
+    top = rows.size() > kVisibleRows ? std::min(top, rows.size() - kVisibleRows) : 0;
 
     for (std::size_t i = 0; i < rows_.size(); ++i) {
         auto& row = rows_[i];
         const std::size_t index = top + i;
-        if (index >= choices.size()) {
+        if (index >= rows.size()) {
             lv_obj_add_flag(row.background, LV_OBJ_FLAG_HIDDEN);
             continue;
         }
         lv_obj_remove_flag(row.background, LV_OBJ_FLAG_HIDDEN);
 
-        const auto& location = choices[index];
+        const auto& item = rows[index];
         const bool selected = index == cursor;
-        const bool current = fm.has_location() && model::same_location(location, fm.location());
         lv_obj_set_style_bg_color(row.background, colors.primary, 0);
         lv_obj_set_style_bg_opa(row.background, selected ? LV_OPA_20 : LV_OPA_TRANSP, 0);
 
-        lv_label_set_text(row.name, location.name.c_str());
-        lv_obj_set_style_text_color(row.name, current ? colors.primary : colors.text, 0);
+        lv_label_set_text(row.name, item.text.c_str());
+        lv_obj_set_style_text_color(row.name, item.current ? colors.primary : colors.text, 0);
 
-        lv_label_set_text(row.marker, current ? "current" : (selected ? "OK to use" : ""));
-        lv_obj_set_style_text_color(row.marker, current ? colors.primary : colors.muted, 0);
+        lv_label_set_text(row.marker, item.current ? "current" : (selected ? "OK" : ""));
+        lv_obj_set_style_text_color(row.marker, item.current ? colors.primary : colors.muted, 0);
     }
 }
 

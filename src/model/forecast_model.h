@@ -52,18 +52,39 @@ public:
     std::size_t detail_index() const;
     void select_detail(int delta);
 
-    // Location page: the known places, plus the current one first when it isn't in that list
-    // (a custom point set in the config file).
-    const std::vector<Location>& location_choices() const;
-    std::size_t location_cursor() const;
-    void move_location_cursor(int delta);
-    // Puts the cursor on the current location.
-    void reset_location_cursor();
-    const Location* location_at_cursor() const;
-    bool cursor_is_current() const;
+    // Location page: a picker that goes country -> region -> language (the language step is
+    // skipped when there's only one).
+    enum class PickerStage {
+        Country,
+        Region,
+        Language,
+    };
+    struct PickerRow {
+        std::string text;
+        bool current{false}; // the saved location's country / region / language
+    };
+
+    // Starts at the country list with the cursor on the current country.
+    void open_picker();
+    PickerStage picker_stage() const;
+    // Country being browsed (Region and Language stages), e.g. "CH".
+    const std::string& picker_country() const;
+    const std::vector<PickerRow>& picker_rows() const;
+    std::size_t picker_cursor() const;
+    void picker_move(int delta);
+    // Moves to the next row starting with `letter` (wrapping); does nothing when none does.
+    void picker_jump(char letter);
+    // Opens the row under the cursor. Returns true when a location is fully chosen; it is then
+    // available from picked().
+    bool picker_enter();
+    // Goes back one stage. Returns false at the country list (nothing left to go back to).
+    bool picker_back();
+    const Location& picked() const;
 
 private:
-    void rebuild_choices();
+    void show_countries();
+    void show_regions(const std::string& country);
+    void show_languages();
 
     Location location_;
     bool has_location_{false};
@@ -74,8 +95,13 @@ private:
     std::string error_;
     std::size_t problem_index_{0};
     std::size_t detail_index_{0};
-    std::vector<Location> choices_;
-    std::size_t location_cursor_{0};
+
+    PickerStage picker_stage_{PickerStage::Country};
+    std::string picker_country_;
+    std::vector<Location> picker_regions_;
+    Location picked_;
+    std::vector<PickerRow> picker_rows_;
+    std::size_t picker_cursor_{0};
 };
 
 } // namespace model

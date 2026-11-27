@@ -65,9 +65,14 @@ public:
     void select_detail(int delta);
     void scroll(int delta);
     int scroll_delta() const;
-    void move_location_cursor(int delta);
-    // Picks the location under the cursor, saves it, downloads its forecast and opens Danger.
-    void choose_location_at_cursor();
+    // Location picker (country -> region -> language).
+    void location_move(int delta);
+    void location_jump(char letter);
+    // Opens the next stage; after the last one, saves the location, downloads its forecast and
+    // opens the Danger page.
+    void location_enter();
+    // Goes back one stage. Returns false at the country list.
+    bool location_back();
 
 private:
     void publish_page();

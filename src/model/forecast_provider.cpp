@@ -8,10 +8,12 @@
 
 namespace model {
 
-const ForecastProvider& provider_for(const Location&) {
-    // Only Canada so far; locations will carry a provider id once other regions are added.
+const ForecastProvider* provider_for(const Location& location) {
     static const AvalancheCanadaProvider kCanada;
-    return kCanada;
+    if (location.provider == kCanada.id()) {
+        return &kCanada;
+    }
+    return nullptr; // avalanche.org (US) and EAWS (Europe) come next
 }
 
 } // namespace model

@@ -16,18 +16,31 @@ namespace app {
 //   dark_mode=no
 //
 //   [location]
-//   name=Fernie, BC
-//   latitude=49.5040
-//   longitude=-115.0631
+//   name=Martigny-Verbier
+//   country=CH
+//   provider=eaws
+//   service=CH
+//   region=CH-4115
+//   latitude=0.0000
+//   longitude=0.0000
+//   language=fr
 //
-// The location is any point inside an Avalanche Canada forecast region.
+// provider is avcan (Avalanche Canada: any point inside a forecast region, given by latitude
+// and longitude), avorg (avalanche.org: service = center, region = zone id) or eaws (Europe:
+// service = bulletin service, region = micro-region). A section with only name, latitude and
+// longitude is read as an Avalanche Canada point.
 struct ApplicationConfig {
     bool dark_mode = false;
 
     bool has_location = false;
     std::string location_name;
+    std::string country;
+    std::string provider;
+    std::string service;
+    std::string region;
     double latitude = 0;
     double longitude = 0;
+    std::string language;
 };
 
 bool load_application_config(const std::string& path,
